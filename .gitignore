@@ -2,3 +2,7 @@
 *.log
 node_modules/
 .claude/
+tools/portal/build/
+tools/portal/build-playgama/
+tools/portal/dist/
+tools/portal/video/*.mp4
