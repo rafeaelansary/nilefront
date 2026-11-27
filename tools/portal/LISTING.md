@@ -1,6 +1,6 @@
 # CrazyGames listing — Nilefront
 
-Paste-ready text for the developer portal. Last revised for v1.3.0 (resubmission after the 2026-09-28
+Paste-ready text for the developer portal. Last revised for v1.5.0 (resubmission after the 2026-09-28
 "overall quality" rejection). Portal page:
 https://developer.crazygames.com/games/a6428cd3-2d80-4229-a847-5c08aa61f72b
 
@@ -46,6 +46,7 @@ Right-click or hold Shift — scope (bow, sling) or raise a shield
 1 / 2 / 3 or mouse wheel — switch weapon, R — reload
 E — use the travel booth, the gate and inscriptions
 P — pause and resume (Esc also pauses)
+M or the speaker button — sound on/off
 AZERTY keyboards: ZQSD to move
 
 Mobile / touch
@@ -54,11 +55,57 @@ FIRE — shoot (hold for automatic weapons), JUMP — jump
 SCOPE — aim (bow, sling) or raise a shield
 1 / 2 / 3 — switch weapon
 BOOTH — open the travel booth when standing at it
-❚❚ — pause
+❚❚ — pause, speaker button — sound on/off
 
 ## What changed since the rejected v1.1.0 (for the notes field, if there is one)
 
-v1.3.0 (this upload):
+v1.5.0 (this upload):
+
+- China's second leg is new: Lin'an, the Song capital — a canal city of arched bridges, a climbable teahouse
+  terrace and a palace courtyard, ending on the Palace Marshal and the fire-rockets on his gatehouse roof. It
+  replaces Yamen's chained fleet
+- Enemies standing on raised ground (Xiangyang's wall, any roof or bridge) no longer lean forward toward the
+  street; they stand upright and can be hit where they appear to be
+- A speaker button and the M key mute the game from anywhere
+- Smoother on every map: scenery is drawn in a few dozen batches instead of one draw per block (Giza went
+  from about 1,100 draws a frame to 150, the Cairo hub from 380 to 70), enemies are batched limb by limb,
+  and Birka's snow is one batch instead of 140
+- A machine that still cannot hold the frame rate is switched to FAST graphics by itself, with a note on
+  screen; HIGH stays available in Settings
+- One look throughout: hard-edged, lighter shadows in place of soft dark ones; matte water with blocky
+  ripples in place of a glossy sheen; torches and braziers no longer wash the sand yellow or put white
+  glowing patches on the Nile in daylight
+- The opening: five enemies in front of you instead of three scattered across the map, hitting softer in
+  the first two waves; a three-card tutorial (move, shoot, follow the red arrows) with the reload and
+  weapon-switch hints shown once each, when they first matter
+- The Nile crossing is fair: the animals share one bite every 1.8 seconds instead of taking turns with no
+  gap, which could take a slow player from full health to nothing in 12 seconds
+- Enemy markers shrink as an enemy closes in, instead of covering it and half the screen at the boat's rail
+- Ordinary enemies and the held weapon no longer cast shadows on some maps and not others
+
+v1.4.0:
+
+- Dying restarts the wave, Nile crossing or boss you died on, at full health with the weapon you held. It used
+  to send you back to the start of the era: die in wave 2 and you replayed wave 1 and the whole Nile first.
+  Continue resumes at that same point.
+- Difficulty: enemy damage per hit no longer climbs with every wave (wave 6 enemies hit for 28 against
+  100 HP, an elite Medusa for 38). Later waves still get harder through numbers, health, speed and aim.
+- Enemies find their way to you round walls, through doorways and up ramps, instead of walking in place
+  against scenery; shooters with no line of fire close in, so a wave no longer ends with a hunt for the last
+  one or two
+- The scarab swarm can be hit by a shot into the pack, not only on its 15 cm beetles
+- Props you could walk through (about 250 rocks, barrels, fences, stalls, the Sphinx's paws) are solid
+- No more half-second freezes the first time a map with its own lamps or fires appears: shaders compile
+  in the background; texture memory cut by two thirds
+- Sharp at all times: resolution no longer drops below the screen's own on a slower second (FAST still may)
+- Giza's road is staggered paving instead of a checkerboard, the red temple stone is a fine grain instead of
+  static, and the slab in front of the Sphinx is gone; flickering seams fixed on seven maps
+- Nile crocodiles and hippos lie in the water at the rail and bite, instead of clipping onto the deck
+- Same game at every refresh rate: automatic weapons fire at their set rate and the jump reaches the same
+  height at 60, 144 and 165 Hz
+- The [E] prompts use drawn icons instead of emoji
+
+v1.3.0:
 
 - New sky: the blotchy painted clouds are gone — a clean gradient with blocky voxel clouds that drift
 - Music: every region has its own score (an Egyptian maqam over modern drums and synths, a Roman march,
@@ -72,8 +119,8 @@ v1.3.0 (this upload):
 - Shots you can see: arrows, bolts, darts, javelins, harpoons, sling stones, thrown blades and energy bolts
   now fly from the weapon to what they hit (enemy shots too, and misses fly past); arrows stick in walls
 - Weapons reload themselves when the magazine runs dry (touch had no reload button at all)
-- The first bow is held bigger and canted, wholly on screen from tip to tip, clear of the crosshair and the
-  HUD, instead of running off the top edge with its string down the side
+- The first bow is held bigger and canted, its top tip on screen and clear of the crosshair and the HUD,
+  instead of running off the top edge with its string down the side
 - The Giza processional way is laid basalt paving again (a name clash had swapped in a noisy texture)
 - Emoji replaced by drawn icons throughout (warnings, boss bar, booth, stars), so the game looks the same
   on Windows, macOS, ChromeOS and phones

@@ -13,7 +13,7 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 CHROME = os.environ.get('CHROME', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 cfg, W, H, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
 src = open(os.path.join(ROOT, 'index.html')).read()
-anchor = "  startBtn.disabled = false;\n  refreshTitle();\n}"
+anchor = "  startBtn.disabled = false;\n  refreshTitle();\n"
 assert src.count(anchor) == 1, 'index.html changed: update the injection anchor in render.py'
 inject = ("\nCG.ready.then(()=>{\n" + open(os.path.join(HERE, 'look.js')).read() + "\n" + open(cfg).read()
           + "\nwindow.__CFG.W=%d; window.__CFG.H=%d;\n" % (W, H) + open(os.path.join(HERE, 'scene.js')).read() + "\n});")

@@ -12,8 +12,9 @@ import sys, os, subprocess, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.dirname(HERE)
 S = tempfile.mkdtemp()
-for name, w, h in (('landscape', 3840, 2160), ('portrait', 1600, 2400), ('square', 1600, 1600)):
-    subprocess.run([sys.executable, os.path.join(HERE, 'render.py'), os.path.join(HERE, name + '.js'), str(w), str(h),
+# 'tall' is the portrait scene again at 9:16, for Playgama's 1080x1920 portrait slot (CrazyGames' is 2:3)
+for name, js, w, h in (('landscape', 'landscape', 3840, 2160), ('portrait', 'portrait', 1600, 2400), ('tall', 'tall', 2160, 3840), ('square', 'square', 1600, 1600)):
+    subprocess.run([sys.executable, os.path.join(HERE, 'render.py'), os.path.join(HERE, js + '.js'), str(w), str(h),
                     os.path.join(S, name + '_raw.png')], check=True)
 FONT=os.path.join(HERE, 'Cinzel-wght.ttf')
 def font(size):
@@ -96,6 +97,7 @@ def make(raw, size, width_frac, logo_y, fade_start, out):
 make(S+'/landscape_raw.png', (1920,1080), 0.58, 0.845, 0.55, OUT+'/cover_1920x1080.png')
 make(S+'/portrait_raw.png', (800,1200), 0.90, 0.855, 0.58, OUT+'/cover_800x1200.png')
 make(S+'/square_raw.png',   (800,800),  0.84, 0.845, 0.56, OUT+'/cover_800x800.png')
+make(S+'/tall_raw.png',     (1080,1920), 0.90, 0.86, 0.60, OUT+'/cover_1080x1920.png')   # Playgama portrait
 # the portrait preview video opens on the portrait cover, at the video's own 1080x1620 (tools/portal/video/)
 make(S+'/portrait_raw.png', (1080,1620), 0.90, 0.855, 0.58, os.path.join(OUT, '..', 'video', 'opening_1080x1620.png'))
 print('ok')

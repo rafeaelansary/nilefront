@@ -62,7 +62,7 @@ destination, each of which is two maps on one ticket and ends somewhere new:
 |-|-------------|---|----------|
 | 🗿 | **Mexico** | 50 | Olmec La Venta → Aztec Tenochtitlan → the Aztec Market, a second booth |
 | 🛡️ | **Sweden** | 60 | Birka → the fjord and the Skerry Troll → Aldeigjuborg, a third booth |
-| 🐉 | **China** | 70 | Xiangyang's wall and its breach → the chained, burning fleet at Yamen |
+| 🐉 | **China** | 70 | Xiangyang's wall and its breach → the canal city of Lin'an and its palace |
 
 Each destination carries its own weapons, its own roster of enemies, and its own bosses. Clearing all
 three opens the way to the game's ending — see [The ending](#the-ending).
@@ -137,7 +137,7 @@ python3 tools/audit/finalcheck.py    # the endgame: gate, boss, and the Nile ban
 
 ## The ending
 
-China is the last road. The moment the Yamen Admiral goes down on his own flagship you are not sent home
+China is the last road. The moment the Palace Marshal falls in his own courtyard at Lin'an you are not sent home
 — the Gate of Ages opens where you stand and takes you straight to the final fight. Mexico and Sweden are
 optional side-roads and neither opens it.
 
@@ -147,7 +147,7 @@ there is a way back in if you die in the arena. It is never sold at the booth an
 Through it is one fight and no waves: **THE SUM OF AGES**, 5200 HP, a lapis-and-gold monument carrying a
 rack of trophies from every boss it remembers. It spends its health walking down through four ages, and
 quotes the fight each trophy came from — the Colossus' heaving ground, the Hydra's venom, the Bearer's
-fire serpent, the Admiral's burning floor — calling that era's own minions up beside it as it goes. The
+fire serpent, the Marshal's fire-rockets — calling that era's own minions up beside it as it goes. The
 age is read off its health rather than latched, so dying and coming back resumes the one your damage
 earned.
 

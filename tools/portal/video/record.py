@@ -218,7 +218,7 @@ def record(W, H, cover, out_mp4):
     assert STILLS or planned == DURATION * FPS, 'SEGMENTS plan %d frames, not %d' % (planned, DURATION * FPS)
     site = tempfile.mkdtemp()
     src = open(os.path.join(BUILD, 'index.html'), encoding='utf-8').read()
-    anchor = "  startBtn.disabled = false;\n  refreshTitle();\n}"
+    anchor = "  startBtn.disabled = false;\n  refreshTitle();\n"
     assert src.count(anchor) == 1, 'index.html changed: update the hook anchor in record.py'
     open(os.path.join(site, 'index.html'), 'w', encoding='utf-8').write(
         src.replace(anchor, anchor + "\nwindow.__g = function(s){ return eval(s); };\n"))
