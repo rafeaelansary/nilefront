@@ -14,6 +14,7 @@ MEAS = r"""window.__meas = function(n){
 };0"""
 G = Game(W, H, DSF, port=9578)
 try:
+    if os.environ.get('THROTTLE'): G.p.call('Emulation.setCPUThrottlingRate', rate=float(os.environ['THROTTLE']))   # a phone's CPU
     G.g(MEAS)
     places = [('giza w1', None), ('nile', "chatRun('/tp nile')"), ('wave2', "chatRun('/tp 2')"), ('tomb', "restartStage('boss', 1)"), ('greece', "chatRun('/tp 3')"), ('rome', "chatRun('/tp 5')"),
               ('cairo hub', "chatRun('/tp 7')"), ('mexico', "chatRun('/tp mexico 1 1')"), ('birka', "chatRun('/tp sweden 1 1')"), ('xiangyang', "chatRun('/tp china 1 1')"),
