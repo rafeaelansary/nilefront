@@ -79,6 +79,7 @@
   #hitmark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#ff5555;font-size:26px;font-weight:bold;z-index:3;opacity:0;transition:opacity 0.05s;text-shadow:0 0 3px #000;pointer-events:none}
   /* the marker pops in large and settles (driven per frame from hitmarkTimer); a kill paints it gold */
   #hitmark.kill{color:#ffd54a;font-size:34px}
+  #hitmark.head{color:#ffb020;font-size:30px;text-shadow:0 0 8px rgba(255,176,32,0.9)}
   /* ---- damage direction: a red arc on the ring around the crosshair, turned toward whoever hit you ---- */
   .dmgarc{position:absolute;top:50%;left:50%;width:240px;height:240px;margin:-120px 0 0 -120px;border-radius:50%;
     border:7px solid transparent;border-top-color:rgba(255,45,45,0.9);box-sizing:border-box;opacity:0;z-index:3;
@@ -121,6 +122,9 @@
   body.intro #stats, body.intro #hpbar, body.intro #ammoBig, body.intro #crosshair, body.intro #mobile{opacity:0}
   body.introOut #stats, body.introOut #hpbar, body.introOut #ammoBig, body.introOut #crosshair, body.introOut #mobile{animation:hudIn .7s ease-out}
   @keyframes hudIn{from{opacity:0}to{opacity:1}}
+  #healflash{position:absolute;inset:0;pointer-events:none;z-index:4;opacity:0;box-shadow:inset 0 0 140px rgba(90,255,150,0.6)}
+  #healflash.on{animation:healFlash .6s ease-out}
+  @keyframes healFlash{0%{opacity:1}100%{opacity:0}}
   #startbtn{margin-top:28px;padding:16px 54px;font-size:26px;font-weight:900;letter-spacing:2px;color:#0d1f2e;
     background:linear-gradient(#ffd54a,#c99a1e);border:3px solid #1a4a68;border-radius:4px;cursor:pointer;
     box-shadow:0 5px 0 #1a4a68,0 8px 18px rgba(0,0,0,0.5);transition:transform 0.08s,box-shadow 0.08s;font-family:inherit}
@@ -527,10 +531,11 @@
   </div>
   <div id="ver">v1.5.0</div></div>
 <div id="tip"></div>
+<div id="healflash"></div>
 <div id="eracard"><div class="era"></div><div class="rule"></div><div class="sub"></div></div>
 <div id="mobile">
   <div id="stick"><div id="knob"></div></div>
-  <div id="wbtns"><div class="wbtn" data-w="0">1</div><div class="wbtn sel" data-w="1">2</div><div class="wbtn" data-w="2">3</div></div>
+  <div id="wbtns"><div class="wbtn" data-w="0">1</div><div class="wbtn sel" data-w="1">2</div><div class="wbtn" data-w="2">3</div><div class="wbtn" data-w="3" style="color:#ffc23a">★</div></div>
   <div id="adsbtn">SCOPE</div>
   <div id="jumpbtn">JUMP</div>
   <div id="interactbtn"><i class="gi ic-ticket"></i>&nbsp;BOOTH</div>
@@ -1024,7 +1029,7 @@ function moveActor(mesh, dirx, dirz, dist, radius, curH){
 var _nav = null, _navSig = 0, _navT = 0, _navSeed = -1;
 const NAV_C = 0.5, NAV_O = -29.5, NAV_N = 118, NAV_FAR = 1e9;
 const NAV_HUNT = 26;
-const CHASE_FAST = {scarab:1.35, scorpion:1.35, warg:1.25, warhound:1.25, tiger:1.3};   // see the melee chase   // walking metres within which a melee enemy comes for you without needing to see you
+const CHASE_FAST = {scarab:1.15, scorpion:1.15, warg:1.25, warhound:1.25, tiger:1.3};   // Egypt's only a touch quick: wave 2 is a first impression   // see the melee chase   // walking metres within which a melee enemy comes for you without needing to see you
 // a map entered before the warm-up reached it is made solid the first time anything asks (see solidifyMap)
 function solidifyLive(){ for(const G of worldGroups()) if(G.parent === scene && !G.userData.solidified) solidifyMap(G); }
 function navTick(dt){
@@ -1053,15 +1058,28 @@ function navHeights(){
   return h;
 }
 function navBlocked(rc){
-  const h = navHeights(), blocked = new Uint8Array(NAV_N*NAV_N);
-  for(let j=0;j<NAV_N;j++) for(let i=0;i<NAV_N;i++){
-    const k = j*NAV_N+i;
-    // at the rounded-up radius, never under the true one: a grid that let a 2.2-wide admiral think a 2.0 gap
-    // was open sent him at it for the rest of the fight
-    blocked[k] = insideCollider(NAV_O+(i+0.5)*NAV_C, NAV_O+(j+0.5)*NAV_C, rc, h[k]) ? 1 : 0;
+  // At the rounded-up radius, never under the true one: a grid that let a 2.2-wide admiral think a 2.0 gap was open
+  // sent him at it for the rest of the fight.
+  // Each collider marks the cells within rc of it, rather than every one of the 13,924 cells testing every collider:
+  // the same answer as insideCollider() cell by cell (its roof rule included), about a hundred times faster. It is
+  // built the first time a body of a new size needs it, and the old way took over 100 ms on a phone: the freeze
+  // as Giza's second wave brought in the scarabs and the scorpion.
+  const h = navHeights(), blocked = new Uint8Array(NAV_N*NAV_N), R2 = rc*rc - 1e-9;
+  for(const c of activeColliders){
+    const i0 = Math.max(0, Math.floor((c.x1 - rc - NAV_O)/NAV_C)), i1 = Math.min(NAV_N-1, Math.floor((c.x2 + rc - NAV_O)/NAV_C));
+    const j0 = Math.max(0, Math.floor((c.z1 - rc - NAV_O)/NAV_C)), j1 = Math.min(NAV_N-1, Math.floor((c.z2 + rc - NAV_O)/NAV_C));
+    for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){
+      const k = j*NAV_N+i; if(blocked[k]) continue;
+      const px = NAV_O+(i+0.5)*NAV_C, pz = NAV_O+(j+0.5)*NAV_C;
+      const nx = Math.max(c.x1,Math.min(px,c.x2)), nz = Math.max(c.z1,Math.min(pz,c.z2)), dx = px-nx, dz = pz-nz;
+      if(dx*dx+dz*dz >= R2) continue;
+      if(c.roofY != null && getTerrainHeight(nx, nz, h[k]) >= c.roofY-0.4) continue;
+      blocked[k] = 1;
+    }
   }
   return blocked;
 }
+var _navLastFrame = -1;   // see navField: one stale field brought up to date per frame
 function navField(R){
   const rc = Math.ceil(R*10)/10;   // one field per 0.1m of radius
   let f = _nav.f[rc];
@@ -1070,6 +1088,14 @@ function navField(R){
     f = _nav.f[rc] = {blocked, dist:new Float64Array(NAV_N*NAV_N), queue:new Int32Array(NAV_N*NAV_N), stale:true};
   }
   if(f.stale){
+    // One size's field redone per frame: stepping into a new cell made every size in the wave redo its whole-grid
+    // search in the same frame. A field a frame out of date still points the right way; it catches up next frame.
+    // (Never the player's own field, 0.5: every other size seeds from it, and held back it sent the whole wave to
+    // where the player used to be. tools/qa/aiscan.py caught them standing in a cluster there.)
+    const fr = renderer.info.render.frame;
+    if(f.ready && _navLastFrame === fr && rc > 0.5) return f;
+    if(rc > 0.5) _navLastFrame = fr;
+    f.ready = true;
     f.stale = false;
     const {blocked, dist, queue} = f, H = navHeights(); dist.fill(NAV_FAR);
     if(_navSeed < 0) return f;
@@ -1781,8 +1807,8 @@ function gizaBasaltTex(){ const P=32,c=_mkCanvas(P),x=c.getContext('2d');
   // tile in four greys from #26272b to #44454d, on a strict grid — down a 60-unit road that is a checkerboard,
   // and a checkerboard floor reads as a missing texture. Slab tones now sit close together; the joints are
   // what draw the pattern.
-  x.fillStyle='#232428'; x.fillRect(0,0,P,P);   // joint colour
-  const st=['#36373d','#323338','#3a3b41','#2f3035'];
+  x.fillStyle='#8c7a5a'; x.fillRect(0,0,P,P);   // joint colour
+  const st=['#d8c49a','#d2bd92','#ddc9a0','#cdb88c'];   // warm limestone (2026-11-28): the near-black basalt read as a dark slab across every first view
   const hash=(i,j)=>{ const n=Math.sin(i*127.1+j*311.7)*43758.5453; return n-Math.floor(n); };
   // each course is 8px tall; its slab widths sum to P so the tile wraps without a seam, and each course
   // starts at its own offset so no joint lines up with the one above it
@@ -4493,6 +4519,7 @@ function clearFieldEffects(){
   // and the Palace Marshal's rockets: one still in the air when the map changes would hang there over the next
   linanClearRockets();
   clearLobs();   // likewise anything thrown
+  clearPickups();   // and pickups lying on the old map (and the Eye of Ra, which belongs to its boss fight)
 }
 // ---- giving back what a removed model held on the GPU ----
 // Taking an object out of the scene frees nothing: three.js keeps a geometry's buffers and a texture's upload
@@ -5484,6 +5511,7 @@ scene.children.slice().forEach(o=>{ if(o===sky || o.isLight || o===overworld) re
 // ===================== PYRAMID OVERWORLD (waves 1-3 + Boss I) — a full separate layout, swapped in/out like the dungeon =====================
 addTarget = pyramidColliders;
 heightZoneTarget = heightZonesPyramid;
+var oilJars = [];   // Giza's explosive jars (see blowJar); filled by the builder below
 (function buildPyramidOverworld(){
   const graniteMat  = new THREE.MeshLambertMaterial({map:_finish(graniteTex(),3)});
   const casingMat   = new THREE.MeshLambertMaterial({map:_finish(limestoneCasingTex(),4)});
@@ -5888,6 +5916,77 @@ heightZoneTarget = heightZonesPyramid;
   alcove(-24,-8);
   boulderCluster(8,-24);
   buriedColumns(-12,22);
+
+  // ======== the compound filled in (2026-11-28) ========
+  // Most of the walled square was open sand: a fight here was a few figures crossing a flat yard. Four things give
+  // it shape, height and colour, each on ground that was empty (checked against the colliders): a columned temple
+  // court on a raised floor in the south-west, a mastaba to climb in the north-west, a market street of awning
+  // stalls along the south wall, and oil jars to shoot among them all (see blowJar).
+  const gm = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m; };
+  (function hypostyle(){
+    const X0 = -28, X1 = -18, Z0 = 9, Z1 = 21, H = 1.0, cx = (X0+X1)/2, cz = (Z0+Z1)/2;
+    block(X1-X0+0.4, 0.35, Z1-Z0+0.4, 0x9c8358, cx, 0.175, cz, {noise:16});                  // footing, proud of the floor
+    block(X1-X0, H, Z1-Z0, 0xd2b885, cx, H/2 + 0.002, cz, {noise:18, pattern:'plate'});         // the raised floor
+    addBox(cx, cz, X1-X0, Z1-Z0, H);
+    heightZoneTarget.push({type:'plateau', x1:X0, z1:Z0, x2:X1, z2:Z1, y:H});
+    for(let i = 0; i < 4; i++){ const h = H*(1 - i/4); block(0.75, h, 4, 0xc4a977, X1 + 0.375 + i*0.75, h/2 - 0.01, cz, {noise:16}); }   // steps up from the east
+    heightZoneTarget.push({type:'ramp', axisX:true, x1:X1, x2:X1+3, z1:cz-2, z2:cz+2, y1:H, y2:0});
+    const shaftM = voxMat(0xdcc596,{noise:12}), bands = [voxMat(0x2f5fa8,{noise:8}), voxMat(0xb8402e,{noise:8}), voxMat(0x3c8a5a,{noise:8})];
+    const capM = voxMat(0x3c8a5a,{noise:10}), abM = voxMat(0xc9a13a,{noise:8}), beamM = voxMat(0xd8c08a,{noise:14});
+    const XS = [X0+2, cx, X1-2], ZS = [Z0+2, cz, Z1-2];
+    for(const x of XS) for(const z of ZS){
+      gm(new THREE.BoxGeometry(0.9, 4.2, 0.9), shaftM, x, H + 2.1, z);
+      [[0.5, 0], [0.75, 1], [3.5, 2], [3.75, 0]].forEach(([y, k]) => gm(new THREE.BoxGeometry(0.96, 0.16, 0.96), bands[k], x, H + y, z));
+      gm(new THREE.BoxGeometry(1.3, 0.5, 1.3), capM, x, H + 4.46, z);     // the papyrus capital
+      gm(new THREE.BoxGeometry(1.05, 0.24, 1.05), abM, x, H + 4.84, z);   // its abacus
+      addBox(x, z, 0.9, 0.9);
+    }
+    for(const z of ZS){   // architraves along each row, a painted band down their faces
+      gm(new THREE.BoxGeometry(XS[2]-XS[0]+1.2, 0.6, 1.0), beamM, cx, H + 5.27, z);
+      gm(new THREE.BoxGeometry(XS[2]-XS[0]+1.0, 0.14, 1.04), bands[0], cx, H + 5.27, z);
+    }
+  })();
+  (function mastaba(){
+    const X0 = -27, X1 = -16, Z0 = -28, Z1 = -23, H = 2.2, cx = (X0+X1)/2, cz = (Z0+Z1)/2;
+    block(X1-X0, H*0.5, Z1-Z0, 0x8f6f48, cx, H*0.25, cz, {noise:20, pattern:'plate'});
+    block(X1-X0-0.8, H*0.5, Z1-Z0-0.8, 0x9c7a50, cx, H*0.75 + 0.002, cz, {noise:20, pattern:'plate'});
+    addBox(cx, cz, X1-X0, Z1-Z0, H);
+    heightZoneTarget.push({type:'plateau', x1:X0, z1:Z0, x2:X1, z2:Z1, y:H});
+    const SX0 = -24, SX1 = -21;   // a stair up the south face
+    for(let i = 0; i < 6; i++){ const h = H*(1 - i/6); block(SX1-SX0, h, 0.667, 0xa88a5e, (SX0+SX1)/2, h/2 - 0.01, Z1 + 0.333 + i*0.667, {noise:16}); }
+    heightZoneTarget.push({type:'ramp', x1:SX0, x2:SX1, z1:Z1, z2:Z1+4, y1:H, y2:0});
+    block(1.6, 1.8, 0.5, 0x6b4f33, cx + 3, H + 0.9, Z0 + 0.9, {noise:14}); addBox(cx + 3, Z0 + 0.9, 1.6, 0.5);   // a false door
+    gm(new THREE.BoxGeometry(0.9, 0.5, 0.6), graniteMat, cx - 2, H + 0.252, cz); addBox(cx - 2, cz, 0.9, 0.6);  // an offering table
+  })();
+  (function market(){
+    const wood = voxMat(0x7a5634,{noise:14}), woodDk = voxMat(0x5a3f26,{noise:12});
+    const stripes = [[0xb8402e, 0xf0e6d0], [0x2f5fa8, 0xf0e6d0], [0x3c8a5a, 0xe9c46a], [0xd98a2b, 0xf0e6d0], [0x7a3a8a, 0xe9c46a]];
+    const goods = [0xd98a2b, 0x9bc34a, 0xc9a13a, 0xb8402e, 0x6fa8dc];
+    [8, 12.6, 17.2, 21.8, 26.2].forEach((x, i) => {
+      const z = 25.2;
+      gm(new THREE.BoxGeometry(2.6, 1.0, 1.0), wood, x, 0.5, z); addBox(x, z, 2.6, 1.0);   // the counter: cover
+      gm(new THREE.BoxGeometry(2.7, 0.08, 1.1), woodDk, x, 1.04, z);
+      [-1.3, 1.3].forEach(dx => [-0.6, 1.9].forEach(dz => gm(new THREE.BoxGeometry(0.12, 2.7, 0.12), woodDk, x + dx, 1.35, z + dz)));
+      const ma = new THREE.MeshLambertMaterial({color:stripes[i][0]}), mb = new THREE.MeshLambertMaterial({color:stripes[i][1]});
+      for(let k = 0; k < 4; k++){ const s = gm(new THREE.BoxGeometry(0.7, 0.06, 3.1), k%2 ? mb : ma, x - 1.05 + k*0.7, 2.52, z + 0.65); s.rotation.x = 0.14; }
+      for(let k = 0; k < 3; k++) gm(new THREE.BoxGeometry(0.32, 0.26, 0.32), new THREE.MeshLambertMaterial({color:goods[(i+k)%5]}), x - 0.8 + k*0.8, 1.215, z - 0.1);
+      gm(new THREE.CylinderGeometry(0.22, 0.17, 0.55, 8), voxMat(0xa0552e,{noise:10}), x + 1.6, 0.275, z - 0.9);
+    });
+  })();
+  (function jars(){
+    const clay = voxMat(0xa8402a,{noise:12}), band = new THREE.MeshLambertMaterial({color:0x1c1612}), mark = new THREE.MeshLambertMaterial({color:0xffc23a, emissive:0x553300});
+    [[-16,-6], [6,-10], [-18,2], [22,10], [-8,24], [10.3,22.6], [9,-2], [-6,14]].forEach(([x, z]) => {
+      const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+      const rec = {g, x, z, alive:true};
+      const part = (geo, mat, y, zz) => { const m = new THREE.Mesh(geo, mat); m.position.set(0, y, zz||0); m.castShadow = true; m.userData.oilJar = rec; m.userData.noSolid = true; g.add(m); };
+      part(new THREE.CylinderGeometry(0.3, 0.24, 0.72, 10), clay, 0.36);
+      part(new THREE.CylinderGeometry(0.13, 0.18, 0.16, 8), clay, 0.8);
+      part(new THREE.CylinderGeometry(0.305, 0.29, 0.1, 10), band, 0.5);
+      part(new THREE.BoxGeometry(0.14, 0.14, 0.03), mark, 0.5, 0.31);   // a painted warning mark
+      addBox(x, z, 0.6, 0.6); rec.col = addTarget[addTarget.length-1]; rec.c0 = Object.assign({}, rec.col);
+      oilJars.push(rec);
+    });
+  })();
 })();
 const pyramidOverworld = new THREE.Group();
 scene.children.slice().forEach(o=>{ if(o===sky || o.isLight || o===overworld) return; pyramidOverworld.add(o); });
@@ -19096,6 +19195,7 @@ function spawnBot(x,z,color,pA,pB,weaponType,opts){
     heading:Math.random()*Math.PI*2, wanderT:0, moving:0, facing:0, radius, groundY:spawnY};
   bot.userData.data = data;
   bots.push(data);
+  data.head = measureHead(bot);   // before merging, while the head is still its own boxes
   if(!window.__nfNoBotMerge) mergeBot(bot);   // the switch is for the check that watches an unbaked rig move
   return bot;
 }
@@ -21125,16 +21225,16 @@ const TENOCH_EAST = [[7.5,8.0], [7.5,16.5], [13.0,-26.0], [14.5,-17.5], [14.5,-7
 // is the far end of the journey rather than the start.
 const TENOCH_WAVES = [   // two waves (see LA_VENTA_WAVES)
   {eagleknight:3, jaguarknight:2},
-  {eagleknight:4, jaguarknight:4, cuachic:2},
+  {eagleknight:3, jaguarknight:3, cuachic:1},   // was 4/4/2: with the knights now landing their blows it was a wall
 ];
 // west is the ball-court side, where the court's walls give the ranged order cover; east is the open
 // precinct in front of the skull rack, where the Jaguar Knights' speed actually tells.
 const TENOCH_STATS = {
   eagleknight:  {hp:130, speed:1.20, wt:'pistol', scale:1.00, west:true, radius:0.6 },   // his body, not his wings: measured whole he could not fit out of the west corner
-  jaguarknight: {hp:200, speed:2.45, wt:'knife',  scale:1.00, west:false},
-  cuachic:      {hp:420, speed:0.85, wt:'knife',  scale:1.15, west:false},
+  jaguarknight: {hp:160, speed:2.45, wt:'knife',  scale:1.00, west:false},   // 160 and 340, from 200 and 420
+  cuachic:      {hp:340, speed:0.85, wt:'knife',  scale:1.15, west:false},
 };
-const TENOCH_DIFF = 1.25;   // flat step over the basin, applied on top of the per-wave ramp
+const TENOCH_DIFF = 1.05;   // was 1.25, set when the jaguar knights stopped short and never struck   // flat step over the basin, applied on top of the per-wave ramp
 
 // ---- Birka's garrison (Viking Age Sweden) ----
 // Spawn points sit clear of the longhouse and palisade colliders, off the jetties the player walks in on,
@@ -23106,6 +23206,7 @@ document.addEventListener('keydown', e => {
   if (e.code==='Digit1') selectWeapon(0);
   if (e.code==='Digit2') selectWeapon(1);
   if (e.code==='Digit3') selectWeapon(2);
+  if (e.code==='Digit4' && weapons.length > 3) selectWeapon(3);
   // KeyZ used to jump to the ultimate weapon via weapons.findIndex(w=>w.userData.ultimate). The Zahra Gun
   // is the only weapon with that flag, and it lives in originalWeapons, which is unreachable in normal
   // play — so findIndex always returned -1, and selectWeapon(-1) wrapped to weapons.length-1: the LAST
@@ -23693,7 +23794,7 @@ const SPAWN_POINTS=[[-6,-6],[9,4],[-4.25,10],[-14,-14],[17,-6.5],[4,16],[-25.5,4
 // the same last wave before its boss, and a new player meets the first boss sooner. The scarab swarm, which
 // had the dropped middle pyramid wave to itself, rides in with the second. Cairo keeps one slot: the hub,
 // where no wave spawns.
-const WAVE_COUNTS=[5,4,5, 6,7,9, 7,8,10, 9,10,12];
+const WAVE_COUNTS=[5,4,5, 6,7,6, 7,8,10, 9,10,12];   // slot 5 (Greece's second wave, "wave 4"): 6, was 9
 // The opening wave is placed by hand, all of it in front of where the player starts (0,10, looking north):
 // it was three enemies 17, 25 and 30 metres off, one of them behind a building, so the first fight of the
 // game was mostly a walk. Five now: an archer and a mummy close enough to be the first thing on screen, the
@@ -23857,7 +23958,9 @@ function spawnWave(n){
   // ranged damage and the ranged hit chance too, so at 0.8 a wave-9 legionary hit for 31 and moved at
   // 2.7x base, which is what made this era spike. This era should still be the hardest, just not by that —
   // full unscaled waveDiff(8) alone would be ~5.5x base HP, too steep for a first pass on brand new content.
-  const diff = pyramid ? waveDiff(n) : roman ? waveDiff(n)*0.72 : waveDiff(n)*0.88;
+  // Greece's second wave ("wave 4") at 0.78, not 0.88: once its medusas and minotaurs could reach the player it was
+  // the hardest fight in the campaign before Rome
+  const diff = pyramid ? waveDiff(n) : roman ? waveDiff(n)*0.72 : waveDiff(n)*(n === 5 ? 0.78 : 0.88);
   for(let i=0;i<count;i++){
     const sp=n===0 ? WAVE1_SPAWNS[i] : SPAWN_POINTS[(i*3 + n*2 + i) % SPAWN_POINTS.length];
     const x=sp[0], z=sp[1];
@@ -23885,7 +23988,7 @@ function spawnWave(n){
     const col=ENEMY_COLORS[(i+n)%ENEMY_COLORS.length];
     // Greek grunts all share the same HP curve now (minotaur no longer weaker); wave 6 (the last regular
     // wave) is capped at a flat value instead of letting the difficulty curve keep scaling it up
-    const hp = (!pyramid && !roman && n===5) ? 245 : roman ? [265,290,275][n-6] : Math.round(BOT_MAX_HP*diff);
+    const hp = (!pyramid && !roman && n===5) ? 210 : roman ? [265,290,275][n-6] : Math.round(BOT_MAX_HP*diff);
     const scale = skin==='basilisk' ? 1.35 : 1;
     spawnBot(x,z,col,[x-2.5,0,z],[x+2.5,0,z],wt,{skin, hp, diff, speed:1+(diff-1)*0.5, scale,
       held: spear ? 'spear' : undefined, throwKind: spear ? 'javelin' : undefined});
@@ -23899,7 +24002,7 @@ function spawnWave(n){
     spawnBot(10,16,0xb5502c,[4,0,16],[16,0,16],'knife',
       {skin:'scorpion', hp:Math.round(BOT_MAX_HP*diff*1.4), diff, speed:(1+(diff-1)*0.5)*1.9, scale:1.3});
   }
-  if(!pyramid && n===5){ // wave 6: an elite Medusa prowls in ahead of the Ammit Companion
+  if(false && !pyramid && n===5){ // (the elite Medusa: taken out of Greece's "wave 4", too much on top of the rest)
     spawnBot(10,16,0x3a5c3e,[4,0,16],[16,0,16],'knife',
       {skin:'medusa', hp:350, diff, speed:(1+(diff-1)*0.5)*1.1, scale:1.25});
   }
@@ -23913,6 +24016,10 @@ function spawnWave(n){
   // THE DEAD WAKE. Egypt's waves do not stand there waiting when you arrive: each one claws up out of the sand,
   // one after another, and only fights once it is up. The first wave is paced for someone who has just
   // picked up the controls (on a phone, slower again); the second comes up faster.
+  if(pyramid) resetJars();
+  // Greece and Rome come in groups: the first three at once, each one after holding back three seconds more (shot,
+  // one wakes at once). All of them at once, Greece's second wave was a wall even a good player could not stand.
+  if(!pyramid) bots.forEach((b, i) => { if(i >= 3) b.waitT = (i - 2)*3; });
   if(pyramid){
     const first = n === 0 ? (isTouch ? 2.6 : 1.4) : (isTouch ? 1.2 : 0.7);
     const step  = n === 0 ? (isTouch ? 2.2 : 1.3) : (isTouch ? 1.0 : 0.55);
@@ -24440,6 +24547,169 @@ function lobTick(dt){
   }
 }
 function clearLobs(){ for(const L of lobs){ scene.remove(L.g); freeModel(L.g); } lobs.length = 0; }
+
+// ---- pickups: health, and a weapon of the gods in every boss fight ----
+// Health: an ankh in Egypt, a healing flask elsewhere. Enemies sometimes drop one where they fall (more often
+// when you are low), and a boss fight puts one down every twenty seconds or so. Walk through it: +30.
+// The weapon: some seconds into every boss fight a column of light marks a pickup; take it and the Eye of Ra
+// joins the loadout as a fourth weapon (the 4 key, the star button) for 24 sun-bolts, then is gone.
+const pickups = [], fxBalls = [];
+const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
+let specialWeapon = null, bossWas = false, bossT0 = 0, specialOffered = false, bossHealT = 0;
+function egyptNow(){ return pyramidPhase && !inNileArea && !tripDest && !inHub; }
+function pickupModel(kind){
+  const g = new THREE.Group(); g.userData.noBake = true;
+  if(kind === 'special'){
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.9, 9, 12, 1, true), new THREE.MeshBasicMaterial({color:0xffc23a, transparent:true, opacity:0.22, depthWrite:false, fog:false, side:THREE.DoubleSide}));
+    col.position.y = 4.5; g.add(col);
+    const staff = makeEyeOfRaModel(); staff.rotation.x = -Math.PI/2; staff.position.y = 1.2; staff.scale.setScalar(1.6); g.add(staff); g.userData.spin = staff;
+  } else if(egyptNow()){
+    const gold = metalMatP(0xe0b040, 90, 0xfff2c8), glow = new THREE.MeshBasicMaterial({color:0x7dffb0, fog:false});
+    const a = new THREE.Group(); a.position.y = 0.95; g.add(a); g.userData.spin = a;
+    a.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.08), gold), 0, -0.1, 0));
+    a.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.08), gold), 0, 0.12, 0));
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.045, 6, 14), gold); loop.position.y = 0.32; a.add(loop);
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.1), glow); core.position.y = 0.12; a.add(core);
+  } else {
+    const glass = new THREE.MeshLambertMaterial({color:0xd8473a, emissive:0x5a1010}), cork = new THREE.MeshLambertMaterial({color:0x8a6a3a});
+    const a = new THREE.Group(); a.position.y = 0.85; g.add(a); g.userData.spin = a;
+    a.add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.34, 10), glass));
+    a.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.16, 8), glass), 0, 0.25, 0));
+    a.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.07, 8), cork), 0, 0.36, 0));
+  }
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 20), new THREE.MeshBasicMaterial({color: kind === 'special' ? 0xffc23a : 0x7dffb0, transparent:true, opacity:0.7, depthWrite:false, fog:false, side:THREE.DoubleSide}));
+  ring.rotation.x = -Math.PI/2; ring.position.y = 0.06; g.add(ring);
+  g.traverse(o => { o.raycast = () => {}; o.castShadow = false; });
+  scene.add(g); return g;
+}
+function spawnPickup(kind, x, z, y){
+  const g = pickupModel(kind); g.position.set(x, y || 0, z);
+  pickups.push({g, kind, x, z, t:0, life: kind === 'special' ? 1e9 : 30});
+}
+function pickupCount(kind){ return pickups.filter(p => p.kind === kind).length; }
+// somewhere open 6-12 m from the player, on the ground they are standing on
+function freeSpotNearPlayer(){
+  const cp = camera.position, gy = playerHeight || 0;
+  for(let k = 0; k < 30; k++){
+    const a = Math.random()*Math.PI*2, r = 6 + Math.random()*6, x = cp.x + Math.cos(a)*r, z = cp.z + Math.sin(a)*r;
+    if(Math.abs(getTerrainHeight(x, z, gy) - gy) > 0.3 || insideCollider(x, z, 0.8, gy)) continue;
+    const dir = new THREE.Vector3(x - cp.x, 0, z - cp.z), L = dir.length(); dir.normalize();
+    const h = firstHit(cp.clone().setY(gy + 1.0), dir, L, null); if(h && !h.bot) continue;   // in plain sight
+    return [x, z, gy];
+  }
+  return null;
+}
+function maybeDropHeal(bd){
+  if(bd.boss || inNileArea || pickupCount('heal') >= 3) return;
+  if(Math.random() < (player.hp < 45 ? 0.45 : 0.2)) spawnPickup('heal', bd.mesh.position.x, bd.mesh.position.z, bd.groundY || 0);
+}
+function makeEyeOfRaModel(){
+  const g = new THREE.Group();
+  const gold = metalMatP(0xe0b040, 90, 0xfff2c8), dark = metalMatP(0x6a4a1a, 30, 0x332211);
+  g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.9), gold), 0, 0, -0.28));
+  g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.22), dark), 0, 0, 0.06));
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 16), new THREE.MeshBasicMaterial({color:0xffb020, fog:false}));
+  disc.rotation.x = Math.PI/2; disc.position.z = -0.8; g.add(disc);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.02, 6, 18), gold); ring.position.z = -0.8; g.add(ring);
+  [-1, 1].forEach(sd => { const h = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.03), gold); h.position.set(sd*0.15, 0.06, -0.8); h.rotation.z = -sd*0.5; g.add(h); });
+  return g;
+}
+function ensureSpecial(){
+  if(specialWeapon) return specialWeapon;
+  const g = makeEyeOfRaModel();
+  g.userData = {muzzleZ:-0.82, muzzleY:0, pos:new THREE.Vector3(0.24,-0.24,-0.42), recoil:0.07, name:'Eye of Ra',
+    damage:45, fireRate:0.18, auto:true, spread:0.01, tracer:0xffc23a, flash:true, special:true,
+    magSize:24, ammo:24, reloadTime:999, reloading:false, reloadT:0};
+  g.visible = false; gunGroup.add(g); specialWeapon = g;
+  return g;
+}
+function giveSpecial(){
+  const w = ensureSpecial(); w.userData.ammo = w.userData.magSize; w.userData.reloading = false;
+  if(weapons.indexOf(w) < 0) weapons.push(w);
+  selectWeapon(weapons.indexOf(w));
+  if(typeof syncWeaponButtons === 'function') syncWeaponButtons();
+  SFX.pickup(); setBanner('THE EYE OF RA — 24 sun-bolts'); setTimeout(()=>{ if(bannerNow() === 'THE EYE OF RA — 24 sun-bolts') setBanner(''); }, 1800);
+}
+function removeSpecial(){
+  if(!specialWeapon) return;
+  const i = weapons.indexOf(specialWeapon);
+  if(i >= 0){ const was = currentWeapon === i; weapons.splice(i, 1); specialWeapon.visible = false; if(was) selectWeapon(0); }
+  specialWeapon.visible = false;
+  if(typeof syncWeaponButtons === 'function') syncWeaponButtons();
+}
+function clearPickups(){ for(const p of pickups){ scene.remove(p.g); freeModel(p.g); } pickups.length = 0;
+  for(const f of fxBalls){ scene.remove(f.m); } fxBalls.length = 0; removeSpecial(); }
+// ---- the oil jars (Giza): any hit sets one off, a blast that throws enemies about and lights its neighbours ----
+function blowJar(rec){
+  if(!rec || !rec.alive) return;
+  rec.alive = false; rec.g.visible = false;
+  rec.col.x1 = rec.col.x2 = rec.col.z1 = rec.col.z2 = 9999;   // its collider goes with it
+  const pt = new THREE.Vector3(rec.x, 0.6, rec.z);
+  explodeAt(pt, {splashDamage:170, splashRadius:4.0});
+  const d = Math.hypot(camera.position.x - rec.x, camera.position.z - rec.z);
+  if(d < 3.2 && player.alive) damagePlayer(Math.round(14*(1 - d/3.2*0.5)), pt);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({color:0xffa030, transparent:true, opacity:0.9, depthWrite:false, fog:false, blending:THREE.AdditiveBlending}));
+  ball.position.copy(pt); ball.raycast = () => {}; ball.userData.noBake = true; scene.add(ball); fxBalls.push({m:ball, t:0});
+  sandBurst(rec.x, 0, rec.z, 1.6);
+  for(const o of oilJars) if(o.alive && Math.hypot(o.x - rec.x, o.z - rec.z) < 4.2) queueHit(0.18, () => blowJar(o));
+}
+function resetJars(){ for(const o of oilJars){ o.alive = true; o.g.visible = true; Object.assign(o.col, o.c0); } }
+function pickupTick(dt, t){
+  // a boss fight began: its weapon of the gods is offered once, a few seconds in, and health comes now and then
+  if(bossActive && !bossWas){ bossT0 = t; specialOffered = false; bossHealT = 12; }
+  if(!bossActive && bossWas){ removeSpecial(); for(let i = pickups.length-1; i >= 0; i--) if(pickups[i].kind === 'special'){ scene.remove(pickups[i].g); freeModel(pickups[i].g); pickups.splice(i,1); } }
+  bossWas = bossActive;
+  if(bossActive && player.alive && !inNileArea && !gameWon){
+    if(!specialOffered && t - bossT0 > 6){ const s = freeSpotNearPlayer(); if(s){ specialOffered = true; spawnPickup('special', s[0], s[1], s[2]);
+      setBanner('⚠ A weapon of the gods — take it!'); setTimeout(()=>{ if(bannerNow() === '⚠ A weapon of the gods — take it!') setBanner(''); }, 2200); } }
+    bossHealT -= dt;
+    if(bossHealT <= 0){ bossHealT = 20; if(pickupCount('heal') < 2){ const s = freeSpotNearPlayer(); if(s) spawnPickup('heal', s[0], s[1], s[2]); } }
+  }
+  // the Eye of Ra is spent: back to what you had
+  if(specialWeapon && weapons.indexOf(specialWeapon) >= 0){
+    const u = specialWeapon.userData;
+    if(u.reloading && u.ammo > 0) u.reloading = false;
+    if(u.ammo <= 0) removeSpecial();
+  }
+  const cp = camera.position;
+  for(let i = pickups.length-1; i >= 0; i--){
+    const p = pickups[i]; p.t += dt;
+    if(p.g.userData.spin) p.g.userData.spin.rotation.y += dt*2.2;
+    p.g.children.forEach(c => { if(c !== p.g.children[p.g.children.length-1]) c.position.y += Math.sin(p.t*3)*0.0025; });
+    if(p.kind === 'heal' && p.t > p.life - 4) p.g.visible = Math.sin(p.t*16) > -0.3;   // blinking out
+    const near = Math.hypot(cp.x - p.x, cp.z - p.z) < 1.4 && Math.abs(cp.y - 1.7 - p.g.position.y) < 1.6 && player.alive;
+    let take = false;
+    if(near && p.kind === 'heal' && player.hp < player.maxHp){ player.hp = Math.min(player.maxHp, player.hp + 30); setHUD(); SFX.pickup(); flashHeal(); take = true; }
+    if(near && p.kind === 'special'){ giveSpecial(); take = true; }
+    if(take || p.t > p.life){ scene.remove(p.g); freeModel(p.g); pickups.splice(i,1); }
+  }
+  for(let i = fxBalls.length-1; i >= 0; i--){
+    const f = fxBalls[i]; f.t += dt; const k = f.t/0.4;
+    f.m.scale.setScalar(0.6 + k*3.2); f.m.material.opacity = 0.9*(1 - k);
+    if(k >= 1){ scene.remove(f.m); f.m.geometry.dispose(); fxBalls.splice(i,1); }
+  }
+}
+// Everything a fight makes the first time it happens (the sand bursts' debris, a javelin, a bomb, an ankh, the Eye of
+// Ra, a jar's fireball) used to be built and its shaders compiled at that moment, mid-fight: on a phone that was a
+// 50-170 ms hitch at the first rise, the first throw, the first drop. Built once here, out of sight, and compiled
+// with the title's lights, so the first of each costs nothing.
+function warmProps(){
+  try {
+    ensureDebris();
+    const tmp = new THREE.Group(); scene.add(tmp);
+    ['javelin','spikes','axe','bomb'].forEach(k => { const g = lobModel(k); scene.remove(g); tmp.add(g); });
+    ['heal','special'].forEach(k => { const g = pickupModel(k); scene.remove(g); tmp.add(g); });
+    tmp.add(makeEyeOfRaModel());
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({color:0xffa030, transparent:true, opacity:0.9, depthWrite:false, fog:false, blending:THREE.AdditiveBlending}));
+    tmp.add(ball);
+    debrisPool.forEach(m => { m.userData.wasVisible = m.visible; m.visible = true; });
+    tmp.position.copy(camera.position).add(new THREE.Vector3(0, -40, 0));
+    renderer.compile(scene, camera);
+    debrisPool.forEach(m => { m.visible = m.userData.wasVisible; });
+    scene.remove(tmp);
+  } catch(e){ console.warn('warmProps', e); }
+}
+function flashHeal(){ const el = document.getElementById('healflash'); if(!el) return; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
 function queueHit(delay, fn){
   if(delay <= 0.02){ fn(); return; }
   pendingHits.push({t:delay, fn, epoch:shotEpoch});
@@ -24524,7 +24794,7 @@ function firstHit(origin, dir, maxDist, ignoreGroup){
       if(mat.transparent && mat.opacity < 0.5) continue;            // anything you can see straight through
       if(mat.isMeshBasicMaterial && mat.fog === false) continue;    // this codebase's glow/flame signature
     }
-    return {point:h.point, dist:h.distance, bot:null};
+    return {point:h.point, dist:h.distance, bot:null, obj:o};
   }
   return null;
 }
@@ -25203,6 +25473,13 @@ const SFX = (function(){
       tone(t+0.26,0.16,'square',180,70,0.09);
     },
     // something breaking up out of the sand: a soft low rumble and a hiss of grains, fainter with distance
+    // a headshot: the hit's tick with a bright metallic ping over it
+    headshot(){ if(!actx)return; const t=actx.currentTime;
+      tone(t,0.06,'square',2400,1800,0.05); tone(t+0.01,0.18,'triangle',3100,3000,0.06,{send:true}); noise(t,0.05,'highpass',5200,0.05,1.2,4000);
+    },
+    pickup(){ if(!actx)return; const t=actx.currentTime;
+      tone(t,0.14,'triangle',880,880,0.10); tone(t+0.07,0.22,'triangle',1320,1320,0.08,{send:true}); tone(t+0.14,0.3,'sine',1760,1760,0.05,{send:true});
+    },
     // the era card: one deep drum stroke under a bright shimmer, like a sistrum shaken once
     eraCard(){ if(!actx)return; const t=actx.currentTime;
       tone(t,0.9,'sine',62,38,0.30,{drive:2});
@@ -25362,7 +25639,7 @@ function fire(){
     gunKickX -= 0.13;
     camera.getWorldDirection(_fwd);
     const hit = firstHit(camera.position, _fwd, w.hybridRange);
-    if(hit && hit.bot){ damageBot(hit.bot, gk7q.b?1e9:w.hybridMelee, hit.point); showHitmarker(); SFX.hitmark(); }
+    if(hit && hit.bot){ const hm = headMul(hit.bot, hit.point); damageBot(hit.bot, gk7q.b?1e9:w.hybridMelee*hm, hit.point); showHitmarker(); if(hm > 1) headshotFx(); else SFX.hitmark(); }
     return;                      // a jab spends no dart, which is the point of carrying it
   }
   // A charged weapon does nothing on the press — the press only starts the draw (see the charge block in
@@ -25414,7 +25691,7 @@ function fire(){
       // and armour" is a real property of the target rather than just a bigger number on the weapon.
       const armoured = !!(hit.bot.armoured || hit.bot.boss);
       const meleeDmg = w.armourPierce && armoured ? w.damage * w.armourPierce : w.damage;
-      damageBot(hit.bot, gk7q.b?1e9:meleeDmg, hit.point);
+      { const hm = headMul(hit.bot, hit.point); damageBot(hit.bot, gk7q.b?1e9:meleeDmg*hm, hit.point); if(hm > 1) headshotFx(); }
       showHitmarker(); SFX.hitmark();
       if(w.lifesteal && wasAlive && !hit.bot.alive && player.alive){
         player.hp = Math.min(player.maxHp, player.hp + w.lifesteal);
@@ -25489,6 +25766,7 @@ function fire(){
   const hit = firstHit(origin, _fwd, 300);
   const mw = new THREE.Vector3(); muzzle.getWorldPosition(mw);
   const end = hit ? hit.point : origin.clone().addScaledVector(_fwd, 120);
+  if(hit && hit.obj && hit.obj.userData.oilJar && !w.grenade){ const jr = hit.obj.userData.oilJar, k = PLAYER_SHOT[w.name], sp = k ? (SHOT_SPEED[k]||100) : 0; queueHit(sp ? hit.dist/sp : 0, () => blowJar(jr)); }
   if(w.grenade){
     launchGrenade(mw, end, w);
     return;
@@ -25500,10 +25778,12 @@ function fire(){
   const land = (bot, dmg, pt, mark) => queueHit(spd ? mw.distanceTo(pt)/spd : 0, ()=>{
     if(!bot.alive) return;
     damageBot(bot, dmg, pt);
-    showHitmarker(); if(mark) SFX.hitmark();
+    showHitmarker(); if(mark === 'head') headshotFx(); else if(mark) SFX.hitmark();
   });
   if(hit && hit.bot){
-    land(hit.bot, shotDmg, hit.point, true);
+    // judged where it struck, now: the head may have moved by the time a projectile arrives
+    const hm = headMul(hit.bot, hit.point);
+    land(hit.bot, shotDmg*hm, hit.point, hm > 1 ? 'head' : true);
     // ---- pierce: a fully-drawn bodkin carries on through ----
     // Re-cast from just past each body it passes through, ignoring the ones already hit, so a lined-up
     // rank is punched through rather than stopping at the first man. Damage falls off per body so this
@@ -25993,6 +26273,7 @@ function borrowExplosionLight(color, distance, pos){
 // and that find() came back empty and took the whole animate loop down with it.
 function explodeAt(point, stats){
   SFX.explosion();
+  for(const o of oilJars) if(o.alive && Math.hypot(o.x - point.x, o.z - point.z) < 3.0 && pyramidOverworld.parent === scene) queueHit(0.15, () => blowJar(o));
   { const d = camera.position.distanceTo(point); if(d < 16) shakeAmt = Math.max(shakeAmt, 0.2*(1 - d/16)); }
   const w = stats || {splashDamage:150, splashRadius:4.2};
   bots.forEach(b=>{
@@ -26080,6 +26361,55 @@ function spawnAoeTelegraph(x,z,opts){
 function spawnFireMeteor(x,z){
   spawnAoeTelegraph(x,z,{ringColor:0xff4a1a, fillColor:0xff8a2a, impactColor:0xffd23a, ringR:2.0, impactAt:0.9, dur:1.5, hitRadius:2.0, damage:24});
 }
+// ---- headshots ----
+// Where an enemy's head is, measured once at spawn in its own space (so it holds however the model is merged, moved
+// or turned): on anything standing upright, the top fifth of it, down its middle and toward its front (not a raised
+// arm, a wing tip or a banner on its back); on anything long and low, the highest parts of its front quarter. A hit
+// inside it does double damage, half again on a boss, with its own ping and a gold marker.
+const HEAD_MUL = 2, HEAD_MUL_BOSS = 1.5;
+// The way an enemy walks, whichever kind of walking it is doing (the chase, the search, a shooter's approach):
+// steered off anyone in the way rather than into them, since walking into a neighbour and being shoved back by the
+// separation pass next frame was a tug-of-war that jerked both back and forth; and smoothed over about a sixth of a
+// second, since a walking grid whose direction flickers between two neighbouring cells zigzagged the body every
+// frame (a Greek minotaur, 684 reversals in fifteen seconds: tools/qa/twitch.py).
+function steerDir(b, R, mx, mz, dt){
+  const L = Math.hypot(mx, mz) || 1; let sx = mx/L, sz = mz/L;
+  for(const o of bots){
+    if(o === b || !o.alive || o.dormant) continue;
+    const dx = b.mesh.position.x - o.mesh.position.x, dz = b.mesh.position.z - o.mesh.position.z, d = Math.hypot(dx, dz), want = (R + (o.radius||0.55*(o.scale||1)))*1.05;
+    if(d > 1e-4 && d < want){ const k = 1.6*(want - d)/want; sx += dx/d*k; sz += dz/d*k; }
+  }
+  const k = Math.min(1, dt*7);
+  if(b.sdx === undefined){ b.sdx = sx; b.sdz = sz; } else { b.sdx += (sx - b.sdx)*k; b.sdz += (sz - b.sdz)*k; }
+  return [b.sdx, b.sdz];
+}
+function measureHead(g){
+  g.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), skip = new Set(), boxes = [];
+  if(g.userData.marker) g.userData.marker.traverse(o => skip.add(o));
+  g.traverse(o => {
+    if(!o.isMesh || skip.has(o) || o.visible === false) return;
+    const m = o.material; if(!m || Array.isArray(m) || m.isMeshBasicMaterial || m.transparent) return;
+    if(!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    boxes.push(o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)));
+  });
+  if(!boxes.length) return null;
+  const all = new THREE.Box3(); boxes.forEach(b => all.union(b));
+  const W = all.max.x - all.min.x, D = all.max.z - all.min.z, H = all.max.y - all.min.y, c = new THREE.Vector3(), head = new THREE.Box3();
+  const midX = (all.min.x + all.max.x)/2, midZ = (all.min.z + all.max.z)/2;
+  if(H >= 0.9*D){
+    boxes.forEach(b => { b.getCenter(c); if(c.y >= all.max.y - 0.2*H && Math.abs(c.x - midX) <= 0.3*W && c.z >= midZ - 0.25*D) head.union(b); });
+  } else {
+    const front = boxes.filter(b => { b.getCenter(c); return c.z >= all.max.z - 0.3*D; });
+    const top = Math.max(...front.map(b => b.max.y));
+    front.forEach(b => { b.getCenter(c); if(c.y >= top - 0.35*(top - all.min.y)) head.union(b); });
+  }
+  if(head.isEmpty()) return null;
+  return head.expandByScalar(0.06);
+}
+function headHit(bd, pt){ return !!(bd && bd.head && pt && bd.mesh && bd.head.containsPoint(bd.mesh.worldToLocal(pt.clone()))); }
+function headMul(bd, pt){ return headHit(bd, pt) ? (bd.boss ? HEAD_MUL_BOSS : HEAD_MUL) : 1; }
+function headshotFx(){ SFX.headshot(); if(hitmark){ hitmark.classList.add('head'); clearTimeout(headshotFx.t); headshotFx.t = setTimeout(() => hitmark.classList.remove('head'), 160); } }
 function damageBot(bd, dmg, point){
   if(!bd.alive) return;
   if(bd.skin==='minotaur' || bd.skin==='vanguard'){
@@ -26091,8 +26421,9 @@ function damageBot(bd, dmg, point){
     const dx=camera.position.x-bd.mesh.position.x, dz=camera.position.z-bd.mesh.position.z;
     let da = Math.atan2(-dx,-dz) - bd.facing;
     da = ((da+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2) - Math.PI;
-    if(Math.abs(da) < 1.15) dmg *= 0.5;
+    if(Math.abs(da) < 1.15) dmg *= 0.7;   // 0.7, from 0.5: head-on shots should still tell
   }
+  bd.waitT = 0;   // shot while holding back: it comes now
   bd.hp -= dmg;
   // "Ignores weapon flinch": this engine has no stagger or hit-stun to suppress — the hit FLASH is the
   // entire reaction an enemy shows to being shot. So the draugr simply does not show it: you empty a
@@ -26102,6 +26433,7 @@ function damageBot(bd, dmg, point){
   if(bd.boss) setBossBar(bd);
   if(bd.hp <= 0){
     bd.alive = false; killFx(bd);   // goes over and breaks up, then hides itself — see updateFeel()
+    maybeDropHeal(bd);
     player.score += bd.boss ? 10 : 1;
     setHUD(); setEnemyCount(bossActive?'BOSS':undefined); SFX.death();
     showHitmarker(true);
@@ -26114,18 +26446,19 @@ function damageBot(bd, dmg, point){
 // later waves still get harder through everything else the curve drives — more enemies, more health, more
 // speed, better aim. The trips were tuned on the old rule at their own lower diff (at most ~1.67, so 12 a
 // hit) and keep it.
-const MELEE_CAP = 12, HEAVY_MELEE_CAP = 14, JAVELIN_CAP = 10, SHOT_CAP = 8;
+const MELEE_CAP = 12, HEAVY_MELEE_CAP = 12, JAVELIN_CAP = 10, SHOT_CAP = 8;
 // The first two waves hit soft: 60% in the first, where the controls are being learned (at full strength its
 // five enemies put a player who stood reading the tutorial on the ground in 42 seconds), and 60% in the
 // second too: at 75% a simulated average player cleared it on 6 health, a new one on 17. From Greece on, full.
-const EARLY_HIT = [0.6, 0.6];
+const EARLY_HIT = [0.6, 0.5];
 function hitScale(b){ return tripDest ? b.diff : (1 + (b.diff - 1)*0.5) * (!inNileArea && !bossActive && EARLY_HIT[waveIdx] || 1); }
 function meleeDamage(b){
   // 11, capped at 14: it was 14 capped at 18, numbers nobody had felt, because until her reach was measured from her
   // own body she stopped too far off to land a blow at all (see `reach` in the AI loop)
-  if(b.skin === 'medusa') return Math.min(HEAVY_MELEE_CAP, Math.round(11*hitScale(b)));
+  if(b.skin === 'medusa') return Math.min(HEAVY_MELEE_CAP, Math.round(8.5*hitScale(b)));
   // the scarab swarm is five beetles nipping, not one blow: it wears you down rather than taking chunks
-  return Math.min(MELEE_CAP, Math.round(7*hitScale(b)*(b.skin === 'scarab' ? 0.7 : 1)));
+  // 5.5, from 7: set when blows rarely landed; now they do, at 7 two knights took a player apart in ten seconds
+  return Math.min(MELEE_CAP, Math.round(5.5*hitScale(b)*(b.skin === 'scarab' ? 0.7 : 1)));
 }
 function rangedDamage(b, javelin){ return Math.min(javelin ? JAVELIN_CAP : SHOT_CAP, Math.round((javelin ? 5 : 3)*hitScale(b))); }
 // `from` is optional: whatever dealt the hit, as anything with an x and z. A ground hazard has no source
@@ -26722,8 +27055,9 @@ function animate(){
       });
     }
     // health regen: start ~2.5s after last hit, refill steadily
-    if (t - player.lastHit > 2.5 && player.hp < player.maxHp){
-      player.hp = Math.min(player.maxHp, player.hp + 22*dt); setHUD();
+    // (3 s and 17/s, from 2.5 s and 22/s: a touch slower, so the health pickups matter)
+    if (t - player.lastHit > 3.0 && player.hp < player.maxHp){
+      player.hp = Math.min(player.maxHp, player.hp + 17*dt); setHUD();
     }
   } else {
     player.respawn -= dt;
@@ -26740,6 +27074,7 @@ function animate(){
   updateShots(dt);
   updatePendingHits(dt);
   lobTick(dt);
+  pickupTick(dt, t);
   updateRenock(dt);
 
   updateGrenadePreview();
@@ -26935,6 +27270,7 @@ function animate(){
       b.dormant = false; b.mesh.position.y = b.groundY||0; b.mesh.rotation.z = 0;
     }
     if(b.flash>0){ b.flash-=dt; setBotEmissive(b, 0x661111); if(b.flash<=0) setBotEmissive(b, 0x000000); }
+    if(b.waitT > 0){ b.waitT -= dt; b.moving = 0; return; }   // holding back (see spawnWave)
 
     // BERSERKSGANGR — the berserkr's one trick, and the reason he is worth a wave slot next to the
     // draugr. The draugr is dangerous because it will not stop; this is dangerous because hurting it
@@ -27041,7 +27377,13 @@ function animate(){
     const leashed = activeColliders === fjordColliders
                  || (activeColliders === xiangyangColliders && (b.groundY||0) >= XY_WALL_H-0.5);
     const navS = (player.alive && !inNileArea && !leashed && (isKnife || b.boss || !canEngage)) ? navStep(b.mesh, R) : null;
-    if(b.boss){
+    if(b.unstickT > 0 && !b.boss && !b.hold && !(inNileArea && (b.skin==='crocodile'||b.skin==='hippo'))){
+      // wedged for a second and a half (a nook, a neighbour in the same nook): stop pushing into it and walk off a
+      // different way for a moment, then pick the route up again. Pushing on, two of them jiggled against each
+      // other in a corner of Greece for the rest of the wave.
+      b.unstickT -= dt; b.moving = 1; facePlayer = false; b.heading = Math.atan2(b.uz, b.ux);
+      if(moveActor(b.mesh, b.ux, b.uz, 2.2*dt, R, b.groundY)){ const a = Math.random()*Math.PI*2; b.ux = Math.cos(a); b.uz = Math.sin(a); }
+    } else if(b.boss){
       // Champion mid-charge: override the normal "walk toward the player" behaviour and drive straight at
       // the point captured when the charge started, through moveActor so the dash stays collision-safe —
       // it cannot fling the boss through an arena wall the way a raw position lerp could.
@@ -27133,7 +27475,8 @@ function animate(){
         // walking round something, it looks where it is going rather than through the wall at you
         if(useNav && mx*toPX + mz*toPZ < 0.8*Math.hypot(mx,mz)*Math.hypot(toPX,toPZ)){ facePlayer = false; b.heading = Math.atan2(mz, mx); }
         const ox = b.mesh.position.x, oz = b.mesh.position.z;
-        moveActor(b.mesh, mx, mz, cv*dt, R, b.groundY);
+        const [sx, sz] = steerDir(b, R, mx, mz, dt);
+        moveActor(b.mesh, sx, sz, cv*dt, R, b.groundY);
         // moveActor already slides along whatever it meets; the sideways nudge is only for when that left it
         // nearly where it was. Applied after any partial move, a random-sided nudge pushed it back as often
         // as on, and the two together read as shuffling on the spot.
@@ -27159,7 +27502,7 @@ function animate(){
       // (tools/qa/aiscan.py). The draugr alone still comes at a run from anywhere.
       b.moving = 1; facePlayer = false; b.heading = Math.atan2(navS.z, navS.x);
       const ox = b.mesh.position.x, oz = b.mesh.position.z, wv = 2.3; b.chaseK = 0.72;
-      moveActor(b.mesh, navS.x, navS.z, wv*dt, R, b.groundY);
+      { const [sx, sz] = steerDir(b, R, navS.x, navS.z, dt); moveActor(b.mesh, sx, sz, wv*dt, R, b.groundY); }
       if(Math.hypot(b.mesh.position.x-ox, b.mesh.position.z-oz) < wv*dt*0.4){ b.moving = 0; facePlayer = true; }
     } else if(!isKnife && !b.boss && navS && !navS.here && navS.len > 0){
       // A shooter with no shot — the player out of sight or out of range — walks round toward them until it has
@@ -27174,7 +27517,7 @@ function animate(){
       const sx = direct ? toPX : navS.x, sz = direct ? toPZ : navS.z;
       b.moving = 1; facePlayer = false; b.heading = Math.atan2(sz, sx);
       const ox = b.mesh.position.x, oz = b.mesh.position.z, wv = 2.4; b.chaseK = 0.75;
-      moveActor(b.mesh, sx, sz, wv*dt, R, b.groundY);
+      { const [qx, qz] = steerDir(b, R, sx, sz, dt); moveActor(b.mesh, qx, qz, wv*dt, R, b.groundY); }
       // straight in and straight into a wall: then the long way round after all, and for a few seconds at least.
       // Re-choosing every frame, the straight line pushed it back into the wall each time the route had stepped it
       // off, and it shook on the spot four centimetres either way.
@@ -27201,9 +27544,16 @@ function animate(){
       // Level with its own feet, never y=0: anyone standing on raised ground (a wall walk, a bridge, a roof) was
       // turned to face a point at street level and so pitched its whole body forward — Xiangyang's wall troops
       // lay nearly flat on the rampart, and a chest-high shot passed over them.
-      const fy = b.mesh.position.y;
-      if(facePlayer) b.mesh.lookAt(camera.position.x, fy, camera.position.z);
-      else b.mesh.lookAt(b.mesh.position.x+Math.cos(b.heading), fy, b.mesh.position.z+Math.sin(b.heading));
+      // Turned toward it at a capped rate rather than snapped: an enemy switching between looking where it walks
+      // and looking at the player (round a corner, against a neighbour) flipped its whole body every frame, the
+      // medusas over a thousand times in fifteen seconds (tools/qa/twitch.py). Big bodies turn slower.
+      const tx = facePlayer ? camera.position.x : b.mesh.position.x+Math.cos(b.heading), tz = facePlayer ? camera.position.z : b.mesh.position.z+Math.sin(b.heading);
+      const wantYaw = Math.atan2(tx - b.mesh.position.x, tz - b.mesh.position.z);
+      if(b.yawS === undefined) b.yawS = wantYaw;
+      let dyaw = wantYaw - b.yawS; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+      const turn = (R > 0.8 ? 5.0 : 9.0)*dt;
+      b.yawS += Math.max(-turn, Math.min(turn, dyaw));
+      b.mesh.rotation.set(0, b.yawS, 0);
     }
     // A Nile animal has no arms for the stab pose below, so its bite showed nothing at all. It rears its head
     // up over the rail instead: nose up about 20 degrees, falling back as the swing decays. Pivoting on the
@@ -27650,6 +28000,8 @@ function animate(){
       const p = b.mesh.position, moved = b.mvX === undefined ? 1 : Math.hypot(p.x - b.mvX, p.z - b.mvZ);
       b.stuckWalk = !!b.wasMoving && moved < 0.2;
       if(b.stuckWalk) b.heading += 1.6 + Math.random()*1.6;
+      b.stuckN = b.stuckWalk ? (b.stuckN||0) + 1 : 0;
+      if(b.stuckN >= 3 && !(b.unstickT > 0)){ const a = Math.random()*Math.PI*2; b.ux = Math.cos(a); b.uz = Math.sin(a); b.unstickT = 1.1; b.stuckN = 0; b.stuckWalk = false; }
       b.mvX = p.x; b.mvZ = p.z; b.mvT = 0; b.wasMoving = false;
     }
     if(b.moving) b.wasMoving = true;
@@ -27702,6 +28054,8 @@ function animate(){
 
     // ---- combat ----
     b.fireCd -= dt;
+    // a wind-up as a melee enemy comes into reach: a moment to react (back off, or put a shot in) before the first blow
+    if(canEngage && meleeNow && !b.boss){ if(!b.inReach){ b.inReach = true; b.fireCd = Math.max(b.fireCd, 0.55); } } else b.inReach = false;
     // One bite at a time on the Nile means one bite per 1.8 s from the whole river, not from each animal:
     // the cooldown below is each animal's own, and the "one biter" role passes to whichever is nearest, so
     // a fresh animal with a ready bite took over the moment the last one had bitten. Measured, a player who
@@ -27720,7 +28074,9 @@ function animate(){
         // all the damage a player took in the second wave
         // a big creature swings slowly: since the widest of them can actually reach the player now (see `reach`),
         // the medusa's heavy blow once a second killed a player who stood still in Greece in 14 s
-        b.fireCd = nileBite ? 1.8 : b.skin === 'scarab' ? 1.4 : Math.max(bodyR > 0.85 ? 1.8 : 1.0, 1.5/b.diff);
+        // 1.6 s between blows (2.2 for the big ones), from 1.0: the rate was set when melee never landed, and once it
+        // did, two or three knights or a minotaur and a medusa took a player who stood still apart in ten seconds
+        b.fireCd = nileBite ? 1.8 : b.skin === 'scarab' ? 1.4 : Math.max(bodyR > 0.85 ? 2.2 : 1.6, 1.5/b.diff);
       } else if(b.throwKind){
         // a spear jackal: the javelin, not an arrow (see throwLob)
         throwLob(b, b.throwKind);
@@ -27808,9 +28164,11 @@ function animate(){
       for(let j=i+1;j<live.length;j++){
         const c = live[j], rc = r(c);
         const dx = c.mesh.position.x-a.mesh.position.x, dz = c.mesh.position.z-a.mesh.position.z;
-        const dist = Math.hypot(dx,dz), minDist = (ra+rc)*0.85;
+        // 0.95 of the two radii (was 0.85: a sixth of each body inside the other), and half the overlap taken out per
+        // frame rather than all of it in one jolt
+        const dist = Math.hypot(dx,dz), minDist = (ra+rc)*0.95;
         if(dist > 1e-4 && dist < minDist){
-          const over = minDist-dist, ux = dx/dist, uz = dz/dist, wa = rc*rc/(ra*ra+rc*rc), wc = 1-wa;
+          const over = (minDist-dist)*0.5, ux = dx/dist, uz = dz/dist, wa = rc*rc/(ra*ra+rc*rc), wc = 1-wa;
           const [ax,az] = resolveCollision(a.mesh.position.x-ux*over*wa, a.mesh.position.z-uz*over*wa, ra, a.groundY||0);
           const [cx,cz] = resolveCollision(c.mesh.position.x+ux*over*wc, c.mesh.position.z+uz*over*wc, rc, c.groundY||0);
           a.mesh.position.x=ax; a.mesh.position.z=az; c.mesh.position.x=cx; c.mesh.position.z=cz;
@@ -27834,6 +28192,7 @@ Promise.all([CG.ready, PG.ready]).then(onGameReady);
 function onGameReady(){
   stampBuiltMeshes();
   if(!gameStarted) applyGizaDaylight();   // the title is golden-hour Giza, the light the first fight is played in
+  warmProps();
   // the portal knows what kind of device this is better than any guess from the browser (see setTouchMode)
   CG.call(sdk => { const d = sdk.user && sdk.user.systemInfo && sdk.user.systemInfo.device; if(d && d.type) setTouchMode(d.type === 'mobile' || d.type === 'tablet'); });
   PG.call(b => { const ty = b.device && b.device.type; if(ty) setTouchMode(ty === 'mobile' || ty === 'tablet'); });
