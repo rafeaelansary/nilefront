@@ -78,6 +78,27 @@ v1.5.0 (this upload):
 - The opening: five enemies in front of you instead of three scattered across the map, hitting softer in
   the first two waves; a three-card tutorial (move, shoot, follow the red arrows) with the reload and
   weapon-switch hints shown once each, when they first matter
+- A new title screen: Giza at golden hour, a slow glide up the processional way toward the Sphinx with
+  birds over the pyramids and dust in the low sun; the controls card moved behind a CONTROLS button
+- PLAY flies the camera down from the title shot into the player's eyes, the place and age appear in big
+  lettering ("GIZA · The Old Kingdom · 2560 BC") over a drum stroke, and the HUD fades in as you land
+- Wave 1's enemies rise out of the sand one at a time, the furthest first, instead of all standing there
+  at once; on phones they wait a little longer, and the first seconds show no text but the place's name
+- Phones: a cleaner screen (icon-only pause, smaller health bar and ammo, bigger FIRE, no keyboard card)
+- The Nile crossing opens facing the bow and the open river, with the first crocodiles in view, instead
+  of staring into the sail
+- The first boss's tomb is lit like a tomb: dark walls and torchlight, with the sun coming down through the
+  collapsed apex onto the Sandstone Colossus, which wakes with the floor bursting round its feet
+- No more flickering surfaces anywhere: 170 places where two faces sat in the same plane were found by a scan of
+  every map and fixed; big walls and floors no longer stretch their textures into smears
+- New enemy weapons, one per era, thrown on a real arc you can see coming and step out of: Egypt's jackal
+  spearmen throw javelins, the manticore looses a fan of tail spikes, Viking berserkers hurl spinning axes, and
+  the Song fire-lance corps lob thunderclap bombs that mark where they will land. Jackal archers now carry bows
+- Smarter enemies: melee enemies keep coming even out of sight, strike from arm's length instead of from three
+  metres off, and the widest beasts can finally reach you; troops on walls and roofs can see over their parapets;
+  shots in flight stop at walls; shooters across a canal close in to a firing spot instead of marching off on a
+  hundred-metre detour; nothing walks on the spot against a wall any more; and the quick creatures are quick
+  (the scarab swarm, the scorpion, wolves and hounds), with the berserkr speeding up as he is wounded
 - The Nile crossing is fair: the animals share one bite every 1.8 seconds instead of taking turns with no
   gap, which could take a slow player from full health to nothing in 12 seconds
 - Enemy markers shrink as an enemy closes in, instead of covering it and half the screen at the boat's rail
