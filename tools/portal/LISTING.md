@@ -102,9 +102,6 @@ v1.5.0 (this upload):
 - Giza rebuilt around its fights: a columned temple court on a raised floor, a mastaba to climb for high ground,
   a market street of striped-awning stalls, and a limestone processional way; oil jars to shoot that blow
   enemies off their feet (and set each other off)
-- Health pickups (ankhs in Egypt, healing flasks elsewhere) dropped by enemies and laid down in boss fights;
-  health comes back a little slower on its own
-- In every boss fight a weapon of the gods appears: take it for 24 bolts of the Eye of Ra
 - Smoother on phones: the stutter as new enemies arrived (their pathfinding grid being built) and the first
   appearance of each effect are gone
 - The Nile crossing is fair: the animals share one bite every 1.8 seconds instead of taking turns with no
