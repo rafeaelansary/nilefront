@@ -122,9 +122,6 @@
   body.intro #stats, body.intro #hpbar, body.intro #ammoBig, body.intro #crosshair, body.intro #mobile{opacity:0}
   body.introOut #stats, body.introOut #hpbar, body.introOut #ammoBig, body.introOut #crosshair, body.introOut #mobile{animation:hudIn .7s ease-out}
   @keyframes hudIn{from{opacity:0}to{opacity:1}}
-  #healflash{position:absolute;inset:0;pointer-events:none;z-index:4;opacity:0;box-shadow:inset 0 0 140px rgba(90,255,150,0.6)}
-  #healflash.on{animation:healFlash .6s ease-out}
-  @keyframes healFlash{0%{opacity:1}100%{opacity:0}}
   #startbtn{margin-top:28px;padding:16px 54px;font-size:26px;font-weight:900;letter-spacing:2px;color:#0d1f2e;
     background:linear-gradient(#ffd54a,#c99a1e);border:3px solid #1a4a68;border-radius:4px;cursor:pointer;
     box-shadow:0 5px 0 #1a4a68,0 8px 18px rgba(0,0,0,0.5);transition:transform 0.08s,box-shadow 0.08s;font-family:inherit}
@@ -531,11 +528,10 @@
   </div>
   <div id="ver">v1.5.0</div></div>
 <div id="tip"></div>
-<div id="healflash"></div>
 <div id="eracard"><div class="era"></div><div class="rule"></div><div class="sub"></div></div>
 <div id="mobile">
   <div id="stick"><div id="knob"></div></div>
-  <div id="wbtns"><div class="wbtn" data-w="0">1</div><div class="wbtn sel" data-w="1">2</div><div class="wbtn" data-w="2">3</div><div class="wbtn" data-w="3" style="color:#ffc23a">★</div></div>
+  <div id="wbtns"><div class="wbtn" data-w="0">1</div><div class="wbtn sel" data-w="1">2</div><div class="wbtn" data-w="2">3</div></div>
   <div id="adsbtn">SCOPE</div>
   <div id="jumpbtn">JUMP</div>
   <div id="interactbtn"><i class="gi ic-ticket"></i>&nbsp;BOOTH</div>
@@ -1012,6 +1008,12 @@ function moveActor(mesh, dirx, dirz, dist, radius, curH){
   const cx=Math.max(-28,Math.min(28,nx)), cz=Math.max(-28,Math.min(28,nz));
   const [rx,rz]=resolveCollision(cx,cz,radius,curH||0);
   const blocked = Math.abs(rx-nx)>0.0015 || Math.abs(rz-nz)>0.0015;
+  // A gap narrower than the body (Giza's ramp wall beside a block, 1.12 m for a 1.16 m jackal) cannot be settled,
+  // and resolveCollision's last resort throws the body out of it: a quarter-metre BACKWARDS. Taken, that read as
+  // progress to every "did it get anywhere?" check, so it walked in again and was thrown out again, shaking on
+  // the spot for the rest of the wave. From clear ground a step that ends up behind where it began is refused:
+  // it stays put, blocked, and the route round is taken instead. (Starting inside something, it is still pushed out.)
+  if(blocked && (rx-mesh.position.x)*dirx + (rz-mesh.position.z)*dirz < -0.002 && !insideCollider(mesh.position.x, mesh.position.z, radius, curH||0)) return true;
   mesh.position.x=rx; mesh.position.z=rz;
   return blocked;
 }
@@ -1178,9 +1180,19 @@ function rescueSpawn(x, z, R){
   if(i<0 || j<0 || i>=N || j>=N) return null;
   // only a cell that is open AND cut off is a pocket; one that reads blocked is the grid grazing a wall
   // beside a spot moveActor will happily stand on, so look at its open neighbours instead
-  // A pocket is a SMALL region: the largest is not always the map's interior — round an arena the strip outside
-  // its walls can be bigger than the floor — so anything sizeable counts as somewhere to fight.
-  const big = c => a.sizes[c] >= 600 || a.sizes[c] >= a.mainSize*0.3;
+  // A pocket is a region the fight is not in. What counts as somewhere to fight is the player's own region at this
+  // size (round an arena the strip outside its walls can be bigger than the floor the player is on), or anything
+  // near the size of the map's main area. It used to be anything over 600 cells, and Alexandria's west strip is
+  // 639 at a medusa's size and 1045 at a minotaur's: the very point this rescue was written for stayed unrescued
+  // in Greece, and in waves 3 and 4 a minotaur, a medusa and a griffin stood in that strip out of sight, unable to
+  // get out, while the wave waited on them. A simulated player stood nine minutes and the wave never ended.
+  let pc = -1;
+  { const pi = Math.floor((camera.position.x-NAV_O)/NAV_C), pj = Math.floor((camera.position.z-NAV_O)/NAV_C);
+    for(let r=0; r<=6 && pc<0; r++) for(let dj=-r; dj<=r && pc<0; dj++) for(let di=-r; di<=r && pc<0; di++){
+      const ii = pi+di, jj = pj+dj; if(ii<0 || jj<0 || ii>=N || jj>=N) continue;
+      const k = jj*N + ii; if(!a.blocked[k] && a.label[k] >= 0) pc = a.label[k];
+    } }
+  const big = c => c === pc || a.sizes[c] >= a.mainSize*0.3;
   // judged from the open ground nearest the point: a spawn that lands in a rock or a standing stone is pushed
   // out of it on its first step, into whatever is beside it — which may be the pocket
   let inBig = false, open = false;
@@ -1190,15 +1202,20 @@ function rescueSpawn(x, z, R){
       open = true; if(big(a.label[k])) inBig = true;
     }
   if(!open || inBig) return null;
-  let best = null, bd = 1e9;
+  // ...and no nearer the player than it was going to start, where that can be helped: at a medusa's size the open
+  // ground nearest Alexandria's strip is beside the player's start, and a griffin moved there began wave 4 seven
+  // metres off instead of twenty-six
+  const far = Math.min(12, Math.hypot(x - camera.position.x, z - camera.position.z));
+  let best = null, bd = 1e9, near = null, nd = 1e9;
   for(let k=0; k<N*N; k++){
     if(a.label[k] < 0 || !big(a.label[k])) continue;
     const cx = NAV_O+((k % N)+0.5)*NAV_C, cz = NAV_O+(((k / N)|0)+0.5)*NAV_C;
     if(Math.abs(cx) > 27 || Math.abs(cz) > 27) continue;
     const d = (cx-x)*(cx-x) + (cz-z)*(cz-z);
-    if(d < bd && !insideCollider(cx, cz, R+0.4, 0)){ bd = d; best = [cx, cz]; }
+    if(Math.hypot(cx - camera.position.x, cz - camera.position.z) >= far){ if(d < bd && !insideCollider(cx, cz, R+0.4, 0)){ bd = d; best = [cx, cz]; } }
+    else if(d < nd && !insideCollider(cx, cz, R+0.4, 0)){ nd = d; near = [cx, cz]; }
   }
-  return best;
+  return best || near;
 }
 // The way to go from where this enemy stands: {x, z} toward the next cell, and `len`, its walking distance to
 // the player in metres. null when it is off the grid or nothing connects it to the player.
@@ -4519,7 +4536,7 @@ function clearFieldEffects(){
   // and the Palace Marshal's rockets: one still in the air when the map changes would hang there over the next
   linanClearRockets();
   clearLobs();   // likewise anything thrown
-  clearPickups();   // and pickups lying on the old map (and the Eye of Ra, which belongs to its boss fight)
+  clearFxBalls();   // and an oil jar's fireball still swelling
 }
 // ---- giving back what a removed model held on the GPU ----
 // Taking an object out of the scene frees nothing: three.js keeps a geometry's buffers and a texture's upload
@@ -23206,7 +23223,6 @@ document.addEventListener('keydown', e => {
   if (e.code==='Digit1') selectWeapon(0);
   if (e.code==='Digit2') selectWeapon(1);
   if (e.code==='Digit3') selectWeapon(2);
-  if (e.code==='Digit4' && weapons.length > 3) selectWeapon(3);
   // KeyZ used to jump to the ultimate weapon via weapons.findIndex(w=>w.userData.ultimate). The Zahra Gun
   // is the only weapon with that flag, and it lives in originalWeapons, which is unreachable in normal
   // play — so findIndex always returned -1, and selectWeapon(-1) wrapped to weapons.length-1: the LAST
@@ -24044,10 +24060,14 @@ function spawnBossFight(){
     skin='colossus'; col=0xc9a671; hp=1800; scale=3.1; speed=1.65; label='BOSS I'; name='SANDSTONE COLOSSUS';
   } else if(bossNum===2){
     enterHydraArena();
-    skin='hydra'; col=0x35502e; hp=2150; scale=2.4; speed=1.8; label='BOSS II'; name='LERNAEAN HYDRA';
+    // the Hydra 1600, from 2150: with no weapon of the gods to finish it, simulated players were dying with it at 3-27%,
+    // and they land more of their shots on a body this size than a person does ("a bit too hard")
+    skin='hydra'; col=0x35502e; hp=1600; scale=2.4; speed=1.8; label='BOSS II'; name='LERNAEAN HYDRA';
   } else if(bossNum===3){
     enterColosseumArena();
-    skin='champion'; col=0x8a9299; hp=2500; scale=2.3; speed=2.2; label='BOSS III'; name='COLOSSEUM CHAMPION';
+    // the Champion 2200, from 2500: without the weapon of the gods simulated players who sidestepped his charges
+    // still died a third of the time with him at 6-17%, as his tigers came out
+    skin='champion'; col=0x8a9299; hp=2200; scale=2.3; speed=2.2; label='BOSS III'; name='COLOSSEUM CHAMPION';
   } else {
     enterIfritArena();
     skin='ifritking'; col=0xc93a14; hp=2950; scale=2.0; speed=1.9; label='BOSS IV'; name='IFRIT KING';
@@ -24548,97 +24568,9 @@ function lobTick(dt){
 }
 function clearLobs(){ for(const L of lobs){ scene.remove(L.g); freeModel(L.g); } lobs.length = 0; }
 
-// ---- pickups: health, and a weapon of the gods in every boss fight ----
-// Health: an ankh in Egypt, a healing flask elsewhere. Enemies sometimes drop one where they fall (more often
-// when you are low), and a boss fight puts one down every twenty seconds or so. Walk through it: +30.
-// The weapon: some seconds into every boss fight a column of light marks a pickup; take it and the Eye of Ra
-// joins the loadout as a fourth weapon (the 4 key, the star button) for 24 sun-bolts, then is gone.
-const pickups = [], fxBalls = [];
-const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
-let specialWeapon = null, bossWas = false, bossT0 = 0, specialOffered = false, bossHealT = 0;
-function egyptNow(){ return pyramidPhase && !inNileArea && !tripDest && !inHub; }
-function pickupModel(kind){
-  const g = new THREE.Group(); g.userData.noBake = true;
-  if(kind === 'special'){
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.9, 9, 12, 1, true), new THREE.MeshBasicMaterial({color:0xffc23a, transparent:true, opacity:0.22, depthWrite:false, fog:false, side:THREE.DoubleSide}));
-    col.position.y = 4.5; g.add(col);
-    const staff = makeEyeOfRaModel(); staff.rotation.x = -Math.PI/2; staff.position.y = 1.2; staff.scale.setScalar(1.6); g.add(staff); g.userData.spin = staff;
-  } else if(egyptNow()){
-    const gold = metalMatP(0xe0b040, 90, 0xfff2c8), glow = new THREE.MeshBasicMaterial({color:0x7dffb0, fog:false});
-    const a = new THREE.Group(); a.position.y = 0.95; g.add(a); g.userData.spin = a;
-    a.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.08), gold), 0, -0.1, 0));
-    a.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.08), gold), 0, 0.12, 0));
-    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.045, 6, 14), gold); loop.position.y = 0.32; a.add(loop);
-    const core = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.1), glow); core.position.y = 0.12; a.add(core);
-  } else {
-    const glass = new THREE.MeshLambertMaterial({color:0xd8473a, emissive:0x5a1010}), cork = new THREE.MeshLambertMaterial({color:0x8a6a3a});
-    const a = new THREE.Group(); a.position.y = 0.85; g.add(a); g.userData.spin = a;
-    a.add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.34, 10), glass));
-    a.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.16, 8), glass), 0, 0.25, 0));
-    a.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.07, 8), cork), 0, 0.36, 0));
-  }
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 20), new THREE.MeshBasicMaterial({color: kind === 'special' ? 0xffc23a : 0x7dffb0, transparent:true, opacity:0.7, depthWrite:false, fog:false, side:THREE.DoubleSide}));
-  ring.rotation.x = -Math.PI/2; ring.position.y = 0.06; g.add(ring);
-  g.traverse(o => { o.raycast = () => {}; o.castShadow = false; });
-  scene.add(g); return g;
-}
-function spawnPickup(kind, x, z, y){
-  const g = pickupModel(kind); g.position.set(x, y || 0, z);
-  pickups.push({g, kind, x, z, t:0, life: kind === 'special' ? 1e9 : 30});
-}
-function pickupCount(kind){ return pickups.filter(p => p.kind === kind).length; }
-// somewhere open 6-12 m from the player, on the ground they are standing on
-function freeSpotNearPlayer(){
-  const cp = camera.position, gy = playerHeight || 0;
-  for(let k = 0; k < 30; k++){
-    const a = Math.random()*Math.PI*2, r = 6 + Math.random()*6, x = cp.x + Math.cos(a)*r, z = cp.z + Math.sin(a)*r;
-    if(Math.abs(getTerrainHeight(x, z, gy) - gy) > 0.3 || insideCollider(x, z, 0.8, gy)) continue;
-    const dir = new THREE.Vector3(x - cp.x, 0, z - cp.z), L = dir.length(); dir.normalize();
-    const h = firstHit(cp.clone().setY(gy + 1.0), dir, L, null); if(h && !h.bot) continue;   // in plain sight
-    return [x, z, gy];
-  }
-  return null;
-}
-function maybeDropHeal(bd){
-  if(bd.boss || inNileArea || pickupCount('heal') >= 3) return;
-  if(Math.random() < (player.hp < 45 ? 0.45 : 0.2)) spawnPickup('heal', bd.mesh.position.x, bd.mesh.position.z, bd.groundY || 0);
-}
-function makeEyeOfRaModel(){
-  const g = new THREE.Group();
-  const gold = metalMatP(0xe0b040, 90, 0xfff2c8), dark = metalMatP(0x6a4a1a, 30, 0x332211);
-  g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.9), gold), 0, 0, -0.28));
-  g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.22), dark), 0, 0, 0.06));
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 16), new THREE.MeshBasicMaterial({color:0xffb020, fog:false}));
-  disc.rotation.x = Math.PI/2; disc.position.z = -0.8; g.add(disc);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.02, 6, 18), gold); ring.position.z = -0.8; g.add(ring);
-  [-1, 1].forEach(sd => { const h = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.03), gold); h.position.set(sd*0.15, 0.06, -0.8); h.rotation.z = -sd*0.5; g.add(h); });
-  return g;
-}
-function ensureSpecial(){
-  if(specialWeapon) return specialWeapon;
-  const g = makeEyeOfRaModel();
-  g.userData = {muzzleZ:-0.82, muzzleY:0, pos:new THREE.Vector3(0.24,-0.24,-0.42), recoil:0.07, name:'Eye of Ra',
-    damage:45, fireRate:0.18, auto:true, spread:0.01, tracer:0xffc23a, flash:true, special:true,
-    magSize:24, ammo:24, reloadTime:999, reloading:false, reloadT:0};
-  g.visible = false; gunGroup.add(g); specialWeapon = g;
-  return g;
-}
-function giveSpecial(){
-  const w = ensureSpecial(); w.userData.ammo = w.userData.magSize; w.userData.reloading = false;
-  if(weapons.indexOf(w) < 0) weapons.push(w);
-  selectWeapon(weapons.indexOf(w));
-  if(typeof syncWeaponButtons === 'function') syncWeaponButtons();
-  SFX.pickup(); setBanner('THE EYE OF RA — 24 sun-bolts'); setTimeout(()=>{ if(bannerNow() === 'THE EYE OF RA — 24 sun-bolts') setBanner(''); }, 1800);
-}
-function removeSpecial(){
-  if(!specialWeapon) return;
-  const i = weapons.indexOf(specialWeapon);
-  if(i >= 0){ const was = currentWeapon === i; weapons.splice(i, 1); specialWeapon.visible = false; if(was) selectWeapon(0); }
-  specialWeapon.visible = false;
-  if(typeof syncWeaponButtons === 'function') syncWeaponButtons();
-}
-function clearPickups(){ for(const p of pickups){ scene.remove(p.g); freeModel(p.g); } pickups.length = 0;
-  for(const f of fxBalls){ scene.remove(f.m); } fxBalls.length = 0; removeSpecial(); }
+// an oil jar's fireball, swelling and fading (see blowJar)
+const fxBalls = [];
+function clearFxBalls(){ for(const f of fxBalls){ scene.remove(f.m); } fxBalls.length = 0; }
 // ---- the oil jars (Giza): any hit sets one off, a blast that throws enemies about and lights its neighbours ----
 function blowJar(rec){
   if(!rec || !rec.alive) return;
@@ -24654,43 +24586,15 @@ function blowJar(rec){
   for(const o of oilJars) if(o.alive && Math.hypot(o.x - rec.x, o.z - rec.z) < 4.2) queueHit(0.18, () => blowJar(o));
 }
 function resetJars(){ for(const o of oilJars){ o.alive = true; o.g.visible = true; Object.assign(o.col, o.c0); } }
-function pickupTick(dt, t){
-  // a boss fight began: its weapon of the gods is offered once, a few seconds in, and health comes now and then
-  if(bossActive && !bossWas){ bossT0 = t; specialOffered = false; bossHealT = 12; }
-  if(!bossActive && bossWas){ removeSpecial(); for(let i = pickups.length-1; i >= 0; i--) if(pickups[i].kind === 'special'){ scene.remove(pickups[i].g); freeModel(pickups[i].g); pickups.splice(i,1); } }
-  bossWas = bossActive;
-  if(bossActive && player.alive && !inNileArea && !gameWon){
-    if(!specialOffered && t - bossT0 > 6){ const s = freeSpotNearPlayer(); if(s){ specialOffered = true; spawnPickup('special', s[0], s[1], s[2]);
-      setBanner('⚠ A weapon of the gods — take it!'); setTimeout(()=>{ if(bannerNow() === '⚠ A weapon of the gods — take it!') setBanner(''); }, 2200); } }
-    bossHealT -= dt;
-    if(bossHealT <= 0){ bossHealT = 20; if(pickupCount('heal') < 2){ const s = freeSpotNearPlayer(); if(s) spawnPickup('heal', s[0], s[1], s[2]); } }
-  }
-  // the Eye of Ra is spent: back to what you had
-  if(specialWeapon && weapons.indexOf(specialWeapon) >= 0){
-    const u = specialWeapon.userData;
-    if(u.reloading && u.ammo > 0) u.reloading = false;
-    if(u.ammo <= 0) removeSpecial();
-  }
-  const cp = camera.position;
-  for(let i = pickups.length-1; i >= 0; i--){
-    const p = pickups[i]; p.t += dt;
-    if(p.g.userData.spin) p.g.userData.spin.rotation.y += dt*2.2;
-    p.g.children.forEach(c => { if(c !== p.g.children[p.g.children.length-1]) c.position.y += Math.sin(p.t*3)*0.0025; });
-    if(p.kind === 'heal' && p.t > p.life - 4) p.g.visible = Math.sin(p.t*16) > -0.3;   // blinking out
-    const near = Math.hypot(cp.x - p.x, cp.z - p.z) < 1.4 && Math.abs(cp.y - 1.7 - p.g.position.y) < 1.6 && player.alive;
-    let take = false;
-    if(near && p.kind === 'heal' && player.hp < player.maxHp){ player.hp = Math.min(player.maxHp, player.hp + 30); setHUD(); SFX.pickup(); flashHeal(); take = true; }
-    if(near && p.kind === 'special'){ giveSpecial(); take = true; }
-    if(take || p.t > p.life){ scene.remove(p.g); freeModel(p.g); pickups.splice(i,1); }
-  }
+function fxBallTick(dt){
   for(let i = fxBalls.length-1; i >= 0; i--){
     const f = fxBalls[i]; f.t += dt; const k = f.t/0.4;
     f.m.scale.setScalar(0.6 + k*3.2); f.m.material.opacity = 0.9*(1 - k);
     if(k >= 1){ scene.remove(f.m); f.m.geometry.dispose(); fxBalls.splice(i,1); }
   }
 }
-// Everything a fight makes the first time it happens (the sand bursts' debris, a javelin, a bomb, an ankh, the Eye of
-// Ra, a jar's fireball) used to be built and its shaders compiled at that moment, mid-fight: on a phone that was a
+// Everything a fight makes the first time it happens (the sand bursts' debris, a javelin, a bomb, a jar's fireball)
+// used to be built and its shaders compiled at that moment, mid-fight: on a phone that was a
 // 50-170 ms hitch at the first rise, the first throw, the first drop. Built once here, out of sight, and compiled
 // with the title's lights, so the first of each costs nothing.
 function warmProps(){
@@ -24698,8 +24602,6 @@ function warmProps(){
     ensureDebris();
     const tmp = new THREE.Group(); scene.add(tmp);
     ['javelin','spikes','axe','bomb'].forEach(k => { const g = lobModel(k); scene.remove(g); tmp.add(g); });
-    ['heal','special'].forEach(k => { const g = pickupModel(k); scene.remove(g); tmp.add(g); });
-    tmp.add(makeEyeOfRaModel());
     const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({color:0xffa030, transparent:true, opacity:0.9, depthWrite:false, fog:false, blending:THREE.AdditiveBlending}));
     tmp.add(ball);
     debrisPool.forEach(m => { m.userData.wasVisible = m.visible; m.visible = true; });
@@ -24709,7 +24611,6 @@ function warmProps(){
     scene.remove(tmp);
   } catch(e){ console.warn('warmProps', e); }
 }
-function flashHeal(){ const el = document.getElementById('healflash'); if(!el) return; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
 function queueHit(delay, fn){
   if(delay <= 0.02){ fn(); return; }
   pendingHits.push({t:delay, fn, epoch:shotEpoch});
@@ -25476,9 +25377,6 @@ const SFX = (function(){
     // a headshot: the hit's tick with a bright metallic ping over it
     headshot(){ if(!actx)return; const t=actx.currentTime;
       tone(t,0.06,'square',2400,1800,0.05); tone(t+0.01,0.18,'triangle',3100,3000,0.06,{send:true}); noise(t,0.05,'highpass',5200,0.05,1.2,4000);
-    },
-    pickup(){ if(!actx)return; const t=actx.currentTime;
-      tone(t,0.14,'triangle',880,880,0.10); tone(t+0.07,0.22,'triangle',1320,1320,0.08,{send:true}); tone(t+0.14,0.3,'sine',1760,1760,0.05,{send:true});
     },
     // the era card: one deep drum stroke under a bright shimmer, like a sistrum shaken once
     eraCard(){ if(!actx)return; const t=actx.currentTime;
@@ -26433,7 +26331,6 @@ function damageBot(bd, dmg, point){
   if(bd.boss) setBossBar(bd);
   if(bd.hp <= 0){
     bd.alive = false; killFx(bd);   // goes over and breaks up, then hides itself — see updateFeel()
-    maybeDropHeal(bd);
     player.score += bd.boss ? 10 : 1;
     setHUD(); setEnemyCount(bossActive?'BOSS':undefined); SFX.death();
     showHitmarker(true);
@@ -26449,8 +26346,11 @@ function damageBot(bd, dmg, point){
 const MELEE_CAP = 12, HEAVY_MELEE_CAP = 12, JAVELIN_CAP = 10, SHOT_CAP = 8;
 // The first two waves hit soft: 60% in the first, where the controls are being learned (at full strength its
 // five enemies put a player who stood reading the tutorial on the ground in 42 seconds), and 60% in the
-// second too: at 75% a simulated average player cleared it on 6 health, a new one on 17. From Greece on, full.
-const EARLY_HIT = [0.6, 0.5];
+// second too: at 75% a simulated average player cleared it on 6 health, a new one on 17. Greece's two waves at
+// half as well: at full strength a blow there was twice what it had been a minute before, against six bigger
+// enemies, and the first Greek wave was where players gave up ("too hard"). Measured at half, wave 3 plays like
+// wave 2 (simulated average players end it on 60-72 health), and wave 4 is a step above. From Rome on, full.
+const EARLY_HIT = [0.6, 0.5, 0.5, 0.5];
 function hitScale(b){ return tripDest ? b.diff : (1 + (b.diff - 1)*0.5) * (!inNileArea && !bossActive && EARLY_HIT[waveIdx] || 1); }
 function meleeDamage(b){
   // 11, capped at 14: it was 14 capped at 18, numbers nobody had felt, because until her reach was measured from her
@@ -26461,6 +26361,21 @@ function meleeDamage(b){
   return Math.min(MELEE_CAP, Math.round(5.5*hitScale(b)*(b.skin === 'scarab' ? 0.7 : 1)));
 }
 function rangedDamage(b, javelin){ return Math.min(javelin ? JAVELIN_CAP : SHOT_CAP, Math.round((javelin ? 5 : 3)*hitScale(b))); }
+// The bosses' own gun. It was one gun for every boss, unchanged since the first build: a shot every 0.28-0.68 s, up
+// to 80% of them landing, 11 a hit, past every cap the waves were given above. A hit is decided as the shot is
+// loosed, so nothing but cover dodges it, and simulated players who stood and shot were dead in 6 to 19 seconds at
+// the first three bosses, 17 times out of 18, most with the boss still above half. The Sandstone Colossus is the
+// first boss of the game, a minute and a half in. So the campaign's three bosses fire about once a second and hit soft, each a little faster than the last, and what they mostly hurt you with
+// is their own attacks (quake and boulder, venom, charge and tigers), which can be seen coming and got out of the
+// way of. The trips' bosses, and the Ifrit King, keep the old gun.
+//   every: seconds between shots [least, most]; hit: chance a shot lands point-blank (less with distance); dmg: a hit
+const BOSS_GUN = {
+  colossus: {every:[1.0, 1.5],  hit:0.62, dmg:5},
+  hydra:    {every:[0.9, 1.4],  hit:0.65, dmg:5},
+  champion: {every:[0.8, 1.25], hit:0.68, dmg:5},
+};
+const BOSS_GUN_OLD = {every:[0.28, 0.68], hit:0.8, dmg:11};
+const bossGun = b => BOSS_GUN[b.skin] || BOSS_GUN_OLD;
 // `from` is optional: whatever dealt the hit, as anything with an x and z. A ground hazard has no source
 // worth pointing at — it is under your feet — so the AoE telegraphs leave it out.
 function damagePlayer(dmg, from){
@@ -27055,9 +26970,8 @@ function animate(){
       });
     }
     // health regen: start ~2.5s after last hit, refill steadily
-    // (3 s and 17/s, from 2.5 s and 22/s: a touch slower, so the health pickups matter)
-    if (t - player.lastHit > 3.0 && player.hp < player.maxHp){
-      player.hp = Math.min(player.maxHp, player.hp + 17*dt); setHUD();
+    if (t - player.lastHit > 2.5 && player.hp < player.maxHp){
+      player.hp = Math.min(player.maxHp, player.hp + 22*dt); setHUD();
     }
   } else {
     player.respawn -= dt;
@@ -27074,7 +26988,7 @@ function animate(){
   updateShots(dt);
   updatePendingHits(dt);
   lobTick(dt);
-  pickupTick(dt, t);
+  fxBallTick(dt);
   updateRenock(dt);
 
   updateGrenadePreview();
@@ -27400,7 +27314,9 @@ function animate(){
         const mx = useNav ? navS.x : toPX, mz = useNav ? navS.z : toPZ;
         const ox = b.mesh.position.x, oz = b.mesh.position.z;
         if(!(navS && navS.here)) moveActor(b.mesh, mx, mz, b.speed*dt, R, b.groundY);   // at its closest: holds, below
-        if(Math.hypot(b.mesh.position.x-ox, b.mesh.position.z-oz) < b.speed*dt*0.4){   // see the chase below
+        // (holding is not being stuck: sliding sideways off its cell there, the field drew it straight back, and
+        // the Colossus shuffled to and fro at the edge of his floor)
+        if(!(navS && navS.here) && Math.hypot(b.mesh.position.x-ox, b.mesh.position.z-oz) < b.speed*dt*0.4){   // see the chase below
           if(!b.slideDir) b.slideDir = Math.random()<0.5 ? 1 : -1;
           moveActor(b.mesh, -mz*b.slideDir, mx*b.slideDir, b.speed*0.8*dt, R, b.groundY);
         } else b.slideDir = 0;
@@ -27466,6 +27382,11 @@ function animate(){
       if(b.skin === 'berserkr') ck *= 1 + 0.4*(1 - b.hp/b.maxHp);
       const cv = 3.2*ck; b.chaseK = ck;
       if(distToPlayer < R + 0.8){ b.moving = 0; }   // close enough to strike: never walk into the player
+      // At the closest it can get to a player it cannot reach and cannot see, metres off: it holds there. Pressing
+      // straight in from thirty metres walked it into the wall and off its cell, the field sent it back, and a
+      // Greek minotaur swung left and right ten times a second (tools/qa/twitch.py). Up close it still presses in.
+      // A cell from it counts as there: two holding the same spot nudge each other off it (the separation pass below).
+      else if(navS && (navS.here || navS.len <= NAV_C) && !los && distToPlayer > R + 4){ b.moving = 0; }
       // At the grid's nearest reachable cell to a player it cannot path all the way to (beside a wall, in a nook), it
       // used to hold there, up to body + 2.6 m off: outside its own reach (body + 1.35), so the jaguar knights, the
       // cuachic, the medusa, the scorpion and the Song infantry stood three metres short and never struck
@@ -27473,9 +27394,11 @@ function animate(){
       // nook it cannot fit into stops it against the edge, where the walking-in-place check below stills its legs.
       else {
         // walking round something, it looks where it is going rather than through the wall at you
-        if(useNav && mx*toPX + mz*toPZ < 0.8*Math.hypot(mx,mz)*Math.hypot(toPX,toPZ)){ facePlayer = false; b.heading = Math.atan2(mz, mx); }
         const ox = b.mesh.position.x, oz = b.mesh.position.z;
         const [sx, sz] = steerDir(b, R, mx, mz, dt);
+        // ...the way it is actually walking (the smoothed steer), not the raw next cell: that jumps between
+        // neighbours from frame to frame, and a draugr forty metres off wagged left and right as it came
+        if(useNav && sx*toPX + sz*toPZ < 0.8*Math.hypot(sx,sz)*Math.hypot(toPX,toPZ)){ facePlayer = false; b.heading = Math.atan2(sz, sx); }
         moveActor(b.mesh, sx, sz, cv*dt, R, b.groundY);
         // moveActor already slides along whatever it meets; the sideways nudge is only for when that left it
         // nearly where it was. Applied after any partial move, a random-sided nudge pushed it back as often
@@ -27500,9 +27423,9 @@ function animate(){
       // searching walk rather than the chase. Wandering instead, the last mummy or two of a wave strolled about
       // the far end of the map while the player waited, and a wave that never comes reads as broken
       // (tools/qa/aiscan.py). The draugr alone still comes at a run from anywhere.
-      b.moving = 1; facePlayer = false; b.heading = Math.atan2(navS.z, navS.x);
+      b.moving = 1; facePlayer = false;
       const ox = b.mesh.position.x, oz = b.mesh.position.z, wv = 2.3; b.chaseK = 0.72;
-      { const [sx, sz] = steerDir(b, R, navS.x, navS.z, dt); moveActor(b.mesh, sx, sz, wv*dt, R, b.groundY); }
+      { const [sx, sz] = steerDir(b, R, navS.x, navS.z, dt); b.heading = Math.atan2(sz, sx); moveActor(b.mesh, sx, sz, wv*dt, R, b.groundY); }
       if(Math.hypot(b.mesh.position.x-ox, b.mesh.position.z-oz) < wv*dt*0.4){ b.moving = 0; facePlayer = true; }
     } else if(!isKnife && !b.boss && navS && !navS.here && navS.len > 0){
       // A shooter with no shot — the player out of sight or out of range — walks round toward them until it has
@@ -27515,9 +27438,9 @@ function animate(){
       b.navCommitT = Math.max(0, (b.navCommitT||0) - dt);   // see the fallback below
       const direct = b.navCommitT <= 0 && navS.len > Math.hypot(toPX, toPZ)*1.6 + 10;
       const sx = direct ? toPX : navS.x, sz = direct ? toPZ : navS.z;
-      b.moving = 1; facePlayer = false; b.heading = Math.atan2(sz, sx);
+      b.moving = 1; facePlayer = false;
       const ox = b.mesh.position.x, oz = b.mesh.position.z, wv = 2.4; b.chaseK = 0.75;
-      { const [qx, qz] = steerDir(b, R, sx, sz, dt); moveActor(b.mesh, qx, qz, wv*dt, R, b.groundY); }
+      { const [qx, qz] = steerDir(b, R, sx, sz, dt); b.heading = Math.atan2(qz, qx); moveActor(b.mesh, qx, qz, wv*dt, R, b.groundY); }
       // straight in and straight into a wall: then the long way round after all, and for a few seconds at least.
       // Re-choosing every frame, the straight line pushed it back into the wall each time the route had stepped it
       // off, and it shook on the spot four centimetres either way.
@@ -27599,7 +27522,9 @@ function animate(){
       if(b.venomCd <= 0 && distToPlayer < 24){
         b.venomCd = (5 + Math.random()*1.5) * (hydraEnraged?0.7:1);
         spawnAoeTelegraph(camera.position.x, camera.position.z,
-          {ringColor:0x4a8f2a, fillColor:0x6fbf3a, impactColor:0x8fe050, ringR:1.8, impactAt:0.75, dur:1.3, hitRadius:1.8, damage:18});
+          // landing 1.0 s after its ring shows, from 0.75: the Colossus's boulders give a second, and a ring that is
+          // there and gone before a new player has read it teaches nothing
+          {ringColor:0x4a8f2a, fillColor:0x6fbf3a, impactColor:0x8fe050, ringR:1.8, impactAt:1.0, dur:1.55, hitRadius:1.8, damage:18});
         SFX.boss();
         setBanner('⚠ Venom!'); setTimeout(()=>{ if(bannerEl && bannerNow()==='⚠ Venom!') setBanner(''); },700);
       }
@@ -27630,7 +27555,9 @@ function animate(){
       [-1,1].forEach(s=>{
         const sx = Math.max(-18, Math.min(18, b.mesh.position.x + s*4));
         const sz = Math.max(-18, Math.min(14, b.mesh.position.z + 2));
-        spawnBot(sx, sz, 0xd9832a, [sx-2,0,sz],[sx+2,0,sz], 'knife', {skin:'tiger', hp:200, diff:1.0, speed:1.95, scale:1.15});
+        // 120 health each, from 200: two tigers biting every 1.6 s while he kept firing took a player from half health
+        // to nothing in five seconds, and every simulated death in this fight came in those seconds
+        spawnBot(sx, sz, 0xd9832a, [sx-2,0,sz],[sx+2,0,sz], 'knife', {skin:'tiger', hp:120, diff:1.0, speed:1.95, scale:1.15});
       });
       SFX.boss();
       setBanner('⚠ The Champion looses two tigers!'); setTimeout(()=>{ if(bossActive) setBanner(''); },1800);
@@ -28086,7 +28013,7 @@ function animate(){
         SFX.enemyShot(distToPlayer);
         if(ud.botMuzzle){ ud.botMuzzle.visible=true; ud.botMuzzle.material.opacity=0.9; }
         b.swing = 0.5; // recoil kick
-        let hitChance = Math.max(0.2, Math.min(0.82, (b.boss?0.8:(0.5+(b.diff-1)*0.2)) - distToPlayer*0.015));
+        let hitChance = Math.max(0.2, Math.min(0.82, (b.boss?bossGun(b).hit:(0.5+(b.diff-1)*0.2)) - distToPlayer*0.015));
         // shooting steeply down off a rampart or a roof is a harder shot: since they can see from up there at all
         // (their eyes used to sit inside the floor under them), Xiangyang's wall would otherwise shred a player below
         if(!b.boss && (b.groundY||0) - (playerHeight||0) > 2.5) hitChance *= 0.55;
@@ -28106,13 +28033,14 @@ function animate(){
           }
           const eta = spawnShot(kind, from, to, col, false);
           if(lands){
-            const dmg = b.boss ? 11 : rangedDamage(b, isJavelin), at = b.mesh.position.clone(), o = from.clone(), self = b.mesh;
+            const dmg = b.boss ? bossGun(b).dmg : rangedDamage(b, isJavelin), at = b.mesh.position.clone(), o = from.clone(), self = b.mesh;
             // decided as it was loosed, but a shot still in the air stops at a wall: a player who got behind
             // cover before it arrived used to be hit through it (tools/qa/aiscan.py)
             queueHit(eta, ()=>{ if(b.alive && shotClear(o, camera.position, self)) damagePlayer(dmg, at); });
           }
         }
-        b.fireCd = ((b.boss?0.28:Math.max(0.55,1.1/b.diff)) + (Math.sin(t*53.1+b.t)*0.5+0.5)*(b.boss?0.4:1.0)) * (isJavelin?1.6:1);
+        const bg = b.boss ? bossGun(b) : null;
+        b.fireCd = ((bg?bg.every[0]:Math.max(0.55,1.1/b.diff)) + (Math.sin(t*53.1+b.t)*0.5+0.5)*(bg?bg.every[1]-bg.every[0]:1.0)) * (isJavelin?1.6:1);
       }
     } else if(b.fireCd <= 0){ b.fireCd = 0.4; }
     // the thrown weapon of an enemy that otherwise fights hand to hand (SKIN_THROW): only out of its reach and in sight
