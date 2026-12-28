@@ -1339,7 +1339,19 @@ function skyGoldenTexture(){
   tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
   return tex;
 }
-var skyDefaultMap = skyGradientTexture(), skyGoldenMap = null;   // var: clearWorldGroups() reads them at load
+// Dusk over Lerna's marsh: indigo overhead, down through violet and rose to one band of amber along the horizon.
+function skyDuskTexture(){
+  const c = document.createElement('canvas');
+  c.width = 4; c.height = 256;
+  const ctx = c.getContext('2d'), g = ctx.createLinearGradient(0,0,0,c.height);
+  [[0,'#171340'], [0.18,'#2f2663'], [0.32,'#573b7d'], [0.40,'#8a4f86'], [0.455,'#c96a78'], [0.49,'#f0985f'], [0.515,'#e08a68'], [0.60,'#8a5676'], [1,'#4a3560']]
+    .forEach(([at, col]) => g.addColorStop(at, col));
+  ctx.fillStyle = g; ctx.fillRect(0,0,c.width,c.height);
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+  return tex;
+}
+var skyDefaultMap = skyGradientTexture(), skyGoldenMap = null, skyDuskMap = null, sunLent = null;   // var: clearWorldGroups() reads them at load
 const sky = new THREE.Mesh(
   new THREE.SphereGeometry(300, 24, 16),
   new THREE.MeshBasicMaterial({map: skyDefaultMap, side: THREE.BackSide, fog:false})
@@ -2070,29 +2082,113 @@ function cobbleTex(){ const P=16,c=_mkCanvas(P),x=c.getContext('2d');
   for(let by=0;by<P;by+=5)for(let bx=0;bx<P;bx+=5){ const n=Math.abs(Math.sin(bx*4.1+by*9.3)*137%1); x.fillStyle=st[(n*4)|0]; x.fillRect(bx+1,by+1,4,4); }
   return c; }
 
-// ---- Lerna palette. The Hydra arena was built out of textures borrowed from the Greek dungeon and the
-// harbour, so a swamp on the edge of the underworld looked like a clean marble ballroom with a green
-// filter over it. These four are its own, and they are what give the place tonal range: pale dry stone
-// where the player fights, black rotting water and silt everywhere else, and lichen creeping over the
-// boundary between them. All deterministic — the old arena used Math.random() for reed placement, block
-// rotation and even wall-cap heights, so it rebuilt differently on every reload and no measurement of it
-// could be trusted.
-// Weathered sanctuary marble: pale slabs, water-stained along the joints and blooming with lichen.
-function lernaMarbleTex(){ const P=32,c=_mkCanvas(P),x=c.getContext('2d');
-  x.fillStyle='#8e8877'; x.fillRect(0,0,P,P);
-  for(let by=0;by<P;by+=16)for(let bx=0;bx<P;bx+=16){
-    const n=Math.abs(Math.sin(bx*4.1+by*9.3)*137%1), v=(150+n*26)|0;
-    x.fillStyle='rgb('+v+','+((v*0.99)|0)+','+((v*0.90)|0)+')'; x.fillRect(bx+1,by+1,14,14);
-  }
-  x.fillStyle='rgba(52,58,44,0.30)';
-  for(let by=0;by<P;by+=16){ x.fillRect(0,by,P,2); x.fillRect(0,by+14,P,2); }
-  for(let bx=0;bx<P;bx+=16){ x.fillRect(bx,0,2,P); x.fillRect(bx+14,0,2,P); }
-  for(let i=0;i<26;i++){
-    const n1=Math.abs((Math.sin(i*3.7)*2711.3)%1), n2=Math.abs((Math.sin(i*8.9)*4177.7)%1);
-    x.fillStyle = i%3===0 ? 'rgba(126,142,86,0.34)' : 'rgba(74,88,58,0.28)';
-    x.fillRect(n1*P,n2*P,2+((i*0.7)%3),2+((i*0.5)%2));
+// ---- Lerna palette: the drowned temple at dusk (Boss II). Cool blue-grey stone, so the low amber sun warms
+// the faces it reaches and the violet sky keeps the rest, with green creeping up from the waterline. All
+// deterministic: the place builds the same on every load.
+// Flagstones, four different ones to the canvas (see flagGeo in the arena). kind 0: dry; 1: dry, mossed over; 2: lying
+// under the water.
+function lernaFlagTex(kind){ const P=32,c=_mkCanvas(P*2),x=c.getContext('2d');
+  const b=[[156,155,166],[128,138,136],[66,92,98]][kind];
+  for(let q=0;q<4;q++){
+    const X=(q&1)*P, Y=(q>>1)*P, h=(i,k)=>Math.abs((Math.sin(i*12.9898+k*78.233+(kind*4+q)*37.7)*43758.5453)%1), tone=(h(1,1)-0.5)*14;
+    const px=(u,v,w,d,f)=>{ x.fillStyle=f; x.fillRect(X+u,Y+v,Math.min(w,P-u),Math.min(d,P-v)); };
+    for(let j=0;j<P;j+=4)for(let i=0;i<P;i+=4){ const v=tone+(h(i,j)-0.5)*11; px(i,j,4,4,'rgb('+((b[0]+v)|0)+','+((b[1]+v)|0)+','+((b[2]+v)|0)+')'); }
+    for(let i=0;i<26;i++) px((h(i,21)*30)|0,(h(i,22)*30)|0,2,2,h(i,23)>0.5?'rgba(255,255,255,0.07)':'rgba(16,14,34,0.10)');
+    if(q!==1){                                     // a crack that wanders in from one edge and gives out
+      let u=0, v=(6+h(3,3)*20)|0; const end=q===3?P:(12+h(4,4)*14)|0;
+      while(u<end){ const run=2+((h(u,5)*3)|0); px(u,v,run,1,'rgba(16,14,34,0.36)'); u+=run;
+        const d=h(u,6)>0.5?1:-1, n=1+((h(u,7)*3)|0); for(let k=0;k<n;k++) px(u,v+k*d,1,1,'rgba(16,14,34,0.36)'); v=Math.max(3,Math.min(P-4,v+d*n)); }
+    }
+    if(q===2){ px(P-7,P-7,5,5,'rgba(16,14,34,0.38)'); px(P-9,P-4,2,2,'rgba(16,14,34,0.38)'); }      // a corner gone
+    if(kind) for(let i=0;i<(kind===1?30:16);i++){  // moss, thickest along the joints
+      const e=h(i,11)<0.66, along=h(i,12)*P, in_=h(i,13)*7, far=h(i,15)<0.5, r=h(i,16)<0.5;
+      const at=e?(far?in_:P-in_-3):h(i,17)*P; px(Math.max(0,(r?at:along)|0),Math.max(0,(r?along:at)|0),3,3,h(i,14)>0.5?'rgba(78,124,70,0.55)':'rgba(48,90,62,0.55)');
+    }
+    px(0,0,P,1,'rgba(255,255,255,0.13)'); px(0,0,1,P,'rgba(255,255,255,0.13)');                    // worn bevel
+    px(0,P-2,P,2,'rgba(12,12,28,0.34)');  px(P-2,0,2,P,'rgba(12,12,28,0.34)');
   }
   return c; }
+// Dressed marble: capitals, beams, statues, the cut ends of the drums. No joints: those are real gaps between blocks.
+function lernaStoneTex(){ const P=32,c=_mkCanvas(P),x=c.getContext('2d');
+  const h=(i,k)=>Math.abs((Math.sin(i*12.9898+k*78.233)*43758.5453)%1);
+  for(let j=0;j<P;j+=2)for(let i=0;i<P;i+=2){ const v=(h(i>>3,j>>3)-0.5)*16+(h(i,j)-0.5)*9; x.fillStyle='rgb('+((168+v)|0)+','+((167+v)|0)+','+((178+v)|0)+')'; x.fillRect(i,j,2,2); }
+  for(let i=0;i<9;i++){ x.fillStyle=i%3?'rgba(40,38,66,0.16)':'rgba(72,110,82,0.26)'; x.fillRect((h(i,1)*28)|0,(h(i,2)*28)|0,2+(i%3),4+((h(i,3)*8)|0)); }   // damp, and a little green
+  return c; }
+// A Doric column drum: eight flutes to the tile. `wet` is the bottom of the shaft, stained up from the water.
+function lernaDrumTex(wet){ const W=64,H=32,c=document.createElement('canvas'); c.width=W; c.height=H;
+  const x=c.getContext('2d'), prof=[0.50,0.66,0.86,1.0,1.06,0.97,0.80,0.60];
+  for(let j=0;j<H;j+=2)for(let i=0;i<W;i++){
+    const n=Math.abs((Math.sin((i>>2)*7.3+j*13.7)*4375.5)%1), k=prof[i%8]*(0.95+n*0.08);
+    // the stain climbs unevenly: its height differs from flute to flute
+    const line=0.30+0.42*Math.abs((Math.sin((i>>3)*5.1)*917.3)%1), g=wet?Math.max(0,Math.min(1,(j/H-line)*2.6)):0;
+    x.fillStyle='rgb('+((166*(1-g)+58*g)*k|0)+','+((167*(1-g)+94*g)*k|0)+','+((182*(1-g)+78*g)*k|0)+')'; x.fillRect(i,j,1,2);
+  }
+  for(let i=0;i<9;i++){                            // chips knocked out of the arrises
+    const u=Math.abs((Math.sin(i*4.9)*2213.1)%1), v=Math.abs((Math.sin(i*9.7)*3719.3)%1);
+    x.fillStyle='rgba(26,26,44,0.32)'; x.fillRect(u*W,v*H,2,2+(i%2)*2);
+  }
+  return c; }
+// Coursed temple wall, two courses of big blocks to the tile. `wet`: the courses at the waterline.
+function lernaAshlarTex(wet){ const P=32,c=_mkCanvas(P),x=c.getContext('2d');
+  const b=wet?[70,96,88]:[134,136,154];
+  x.fillStyle=wet?'#1c2c2c':'#3e3e52'; x.fillRect(0,0,P,P);
+  for(let row=0;row<4;row++) for(let k=-1;k<2;k++){
+    const n=Math.abs((Math.sin(row*9.1+(k&1)*4.7)*137.3)%1), ox=k*16+(row%2)*8, v=(n-0.5)*26;
+    for(let q=-1;q<=1;q++){                        // drawn wrapped, so the bond runs on across the tile's edge
+      x.fillStyle='rgb('+((b[0]+v)|0)+','+((b[1]+v)|0)+','+((b[2]+v)|0)+')'; x.fillRect(ox+q*P,row*8,15,7);
+      x.fillStyle='rgba(255,255,255,0.12)'; x.fillRect(ox+q*P,row*8,15,1);
+      x.fillStyle='rgba(10,10,26,0.22)';    x.fillRect(ox+q*P,row*8+6,15,1);
+    }
+  }
+  for(let i=0;i<22;i++){                           // damp running down the face
+    const u=Math.abs((Math.sin(i*4.3)*1913.7)%1), v=Math.abs((Math.sin(i*7.1)*3301.1)%1);
+    x.fillStyle=wet?'rgba(40,78,52,0.40)':(i%3?'rgba(40,42,64,0.22)':'rgba(66,104,74,0.30)');
+    x.fillRect((u*P)|0,(v*P)|0,2,3+(i%5));
+  }
+  return c; }
+// The cliff the temple backs onto: dark violet rock in blocky facets.
+function lernaRockTex(){ const P=32,c=_mkCanvas(P),x=c.getContext('2d');
+  for(let j=0;j<P;j+=4)for(let i=0;i<P;i+=4){
+    const n=Math.abs((Math.sin(i*3.7+j*8.3)*4375.5)%1), v=(n-0.5)*34;
+    x.fillStyle='rgb('+((82+v)|0)+','+((78+v)|0)+','+((106+v)|0)+')'; x.fillRect(i,j,4,4);
+    x.fillStyle='rgba(255,255,255,0.07)'; x.fillRect(i,j,4,1);
+    if(n>0.84){ x.fillStyle='rgba(58,92,74,0.55)'; x.fillRect(i,j,4,2); }
+    if(n<0.10){ x.fillStyle='rgba(10,8,22,0.40)'; x.fillRect(i,j+2,4,2); }
+  }
+  return c; }
+// Marsh water at dusk: ink with the sky's violet lying on it in blocky ripples, and scraps of weed.
+function lernaWaterTex(){ const P=64,c=_mkCanvas(P),x=c.getContext('2d');
+  x.fillStyle='#16283a'; x.fillRect(0,0,P,P);
+  const h=(i,k)=>Math.abs((Math.sin(i*12.9898+k*78.233)*43758.5453)%1);
+  for(let i=0;i<120;i++){
+    const u=(h(i,1)*P)|0, v=((h(i,2)*P/2)|0)*2, w=3+((h(i,3)*9)|0), d=h(i,4);
+    x.fillStyle=d<0.45?'rgba(104,92,150,0.34)':d<0.8?'rgba(8,14,26,0.42)':d<0.93?'rgba(190,128,120,0.26)':'rgba(66,112,70,0.50)';
+    x.fillRect(u,v,w,2); if(u+w>P) x.fillRect(u-P,v,w,2);
+  }
+  return c; }
+// The old story on the wall: a hero with a club, and the thing with too many heads. Two colours of flaking
+// paint between bands of key pattern.
+function lernaFriezeTex(){ const W=96,H=48,c=document.createElement('canvas'); c.width=W; c.height=H;
+  const x=c.getContext('2d'), r=(u,v,w,h2,f)=>{ x.fillStyle=f; x.fillRect(u,v,w,h2); };
+  r(0,0,W,H,'#a8643c');
+  for(let i=0;i<150;i++){ const u=Math.abs((Math.sin(i*4.1)*2711.3)%1), v=Math.abs((Math.sin(i*8.9)*4177.7)%1);
+    r((u*W)|0,(v*H)|0,2,2,i%2?'rgba(210,150,100,0.30)':'rgba(70,40,40,0.24)'); }
+  const ink='#241c2c', sea='#1f5a50';
+  for(let k=0;k<W;k+=8){ [[0,0],[0,H-7]].forEach(([,v])=>{ r(k,v,8,7,'#d8c39a'); r(k+1,v+1,6,1,ink); r(k+1,v+1,1,5,ink); r(k+1,v+5,4,1,ink); r(k+4,v+3,1,3,ink); r(k+6,v+1,1,6,ink); }); }
+  // the hero: club back over his shoulder, stepping in
+  r(20,12,4,5,ink); r(18,17,8,9,ink); r(25,18,8,2,ink); r(12,14,7,3,ink); r(10,9,3,7,ink); r(8,8,5,4,ink);
+  r(17,26,4,5,ink); r(14,30,4,8,ink); r(12,37,5,3,ink); r(23,26,4,6,ink); r(26,31,3,7,ink); r(26,37,6,3,ink);
+  r(16,17,2,12,'#c9964f'); r(19,11,6,2,'#c9964f');                                    // the lion's skin
+  // the Hydra: a coil, and five necks reaching for him
+  r(62,32,26,7,sea); r(66,27,18,6,sea); r(86,34,7,3,sea);
+  [[66,27,44,12],[69,27,52,9],[74,27,62,8],[79,27,74,9],[83,28,86,13]].forEach(([x0,y0,x1,y1])=>{
+    for(let q=0;q<=12;q++){ const t=q/12, u=x0+(x1-x0)*t, v=y0+(y1-y0)*(1-(1-t)*(1-t)); r(u|0,v|0,3,3,sea); }
+    r(x1-4,y1-1,7,4,sea); r(x1-6,y1+1,3,1,'#c8402e'); r(x1-1,y1,1,1,'#f2d060');
+  });
+  for(let i=0;i<14;i++){ const u=Math.abs((Math.sin(i*6.7)*1511.3)%1), v=Math.abs((Math.sin(i*3.3)*2917.7)%1);
+    r((u*W)|0,(v*H)|0,3+(i%4),2+(i%3),'rgba(134,134,152,0.85)'); }                     // where the plaster has gone
+  return c; }
+// ---- the mangrove swamp's silt and standing water ----
 // Black bog silt: wet, pitted, with reed stubble and a scatter of pale shell grit.
 function bogMudTex(){ const P=32,c=_mkCanvas(P),x=c.getContext('2d');
   x.fillStyle='#2e3226'; x.fillRect(0,0,P,P);
@@ -2125,25 +2221,6 @@ function swampWaterTex(){ const P=32,c=_mkCanvas(P),x=c.getContext('2d');
   x.fillStyle='rgba(150,168,150,0.10)';
   for(let row=0;row<P;row+=7) x.fillRect(0,row,P,1);
   return c; }
-// Temple ashlar that has stood in a swamp: coursed blocks, deep shadowed joints, lichen creeping over.
-function lernaAshlarTex(){ const P=32,c=_mkCanvas(P),x=c.getContext('2d');
-  x.fillStyle='#6d6a5c'; x.fillRect(0,0,P,P);
-  for(let by=0,row=0;by<P;by+=8,row++){
-    const off=(row%2)*4;
-    for(let bx=-4;bx<P;bx+=8){
-      const n=Math.abs(Math.sin(bx*4.1+by*9.3)*137%1), v=(122+n*30)|0;
-      x.fillStyle='rgb('+v+','+((v*0.98)|0)+','+((v*0.88)|0)+')'; x.fillRect(bx+off+1,by+1,6,6);
-    }
-  }
-  x.fillStyle='rgba(30,34,24,0.42)';
-  for(let by=0;by<=P;by+=8) x.fillRect(0,by,P,1);
-  for(let i=0;i<20;i++){
-    const n1=Math.abs((Math.sin(i*4.9)*2213.1)%1), n2=Math.abs((Math.sin(i*9.7)*3719.3)%1);
-    x.fillStyle = i%3===0 ? 'rgba(112,130,74,0.32)' : 'rgba(58,70,46,0.26)';
-    x.fillRect(n1*P,n2*P,2+((i*0.8)%4),2);
-  }
-  return c; }
-
 // ---- Roman-era surfaces. The Roman map previously ran on exactly two textures (terracottaTex for the
 // ground, romanBrickTex for trim) and voxMat flat-colour noise for everything else, which is why it read as
 // a set of tinted crates. These are the three facings the real city was actually built from, and together
@@ -3390,309 +3467,402 @@ addTarget = greekDungeonColliders;
   const dTop = new THREE.PointLight(0xd8b8ff, 0.6, 60); dTop.position.set(0,11,0); greekDungeon.add(dTop);
 })();
 
-// ===== HYDRA ARENA (Boss II) — LERNA. An open-air marsh sanctuary: a pale marble platform standing a
-// hand's breadth above black water, ringed by the drowned remains of a Greek sanctuary, with the
-// half-sunk Temple of Lerna looming out of the fog straight down the player's sightline. In myth Lerna
-// was an entrance to the underworld and the Hydra was what guarded it, so the temple's cella is a black
-// mouth and everything around it is either sinking or already gone under.
+// ===== HYDRA ARENA (Boss II) — THE DROWNED TEMPLE OF LERNA, at dusk. In the myth Lerna's marsh was a way down
+// to the underworld, and the Hydra was what kept it. So: a great temple built up against a cliff, half sunk in the
+// marsh, with the cave it was raised to seal standing open behind its front. The player comes in at the south end
+// and looks up the nave: two rows of columns running away to a broken gable, a black mouth under it, green fires
+// either side, and the pool the Hydra comes up out of.
 //
-// REBUILT to the standard the Cairo and Giza maps set. The old arena was 73 meshes: a flat marble square,
-// six column stubs, four L-walls and eighteen reeds scattered by Math.random() — nothing on the sightline,
-// no landmark, no tonal range, and a layout that rebuilt differently on every reload so no measurement of
-// it could be trusted. Everything here is deterministic.
+// Rebuilt from nothing, after a flat pale platform under a blue sky with its marsh and its temple both out of sight
+// behind a kerb. What decides the layout:
+//   * the nave is the Hydra's. It is too wide to pass between the columns, so the aisles are the player's: every
+//     column is cover, and there is always one within a few steps. Down the middle nothing stands in its way.
+//   * the floor is flat and all of it walkable. The water lies over the sunk flagstones and under the dry ones.
+//   * the light is three colours pulling against each other: amber sun, low from the left; violet sky; green fire.
+// Everything is deterministic, and still scenery is batched into a few dozen draws by mergeMap().
 const hydraArena = new THREE.Group();
 addTarget = hydraColliders;
+const LERNA_SUN_DIR = new THREE.Vector3(-0.66, 0.46, 0.60).normalize();   // low, over the player's left shoulder: it lights the temple's front, and whatever stands before it
+const LERNA_POOL = {x:0, z:-8.5, rx:6.9, rz:5.4};                         // where the floor is gone, and what lives there comes up
+// Boxes baked into one geometry that carries its colours on its vertices, for things that glow (one draw however
+// many boxes). Each: [w, h, d, x, y, z, turn about Y, colour]. `shade`: how light each side is (+x -x +y -y +z -z), for
+// something that should look solid as well.
+function tintedBoxes(list, shade){
+  const pos = [], col = [];
+  for(const b of list){
+    const g = new THREE.BoxGeometry(b[0], b[1], b[2]), p = g.attributes.position, ix = g.index;
+    if(!p || !ix) return g;                                               // tools/audit's stubbed THREE has no vertices
+    const c = new THREE.Color(b[7]), ca = Math.cos(b[6]), sa = Math.sin(b[6]);
+    for(let i=0;i<ix.count;i++){
+      const k = ix.getX(i), X = p.getX(k), Z = p.getZ(k), f = shade ? shade[(i/6)|0] : 1;
+      pos.push(b[3] + X*ca + Z*sa, b[4] + p.getY(k), b[5] - X*sa + Z*ca); col.push(c.r*f, c.g*f, c.b*f);
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return out;
+}
 (function buildHydraArena(){
-  const A = hydraArena;
-  const marbleMat = new THREE.MeshLambertMaterial({map:_finish(lernaMarbleTex(),18)});
-  const marbleTrim= new THREE.MeshLambertMaterial({map:_finish(lernaMarbleTex(),3)});
-  const ashlarMat = new THREE.MeshLambertMaterial({map:_finish(lernaAshlarTex(),3)});
-  const ashlarBig = new THREE.MeshLambertMaterial({map:_finish(lernaAshlarTex(),6)});
-  const bogMat    = new THREE.MeshLambertMaterial({map:_finish(bogMudTex(),40)});
-  const stoneMat  = voxMat(0x7c8078,{noise:12});
-  const stoneDark = voxMat(0x4e564a,{noise:12});
-  const mossMat   = voxMat(0x415536,{noise:16});
-  const reedMat   = voxMat(0x5d6b34,{noise:14});
-  const reedMat2  = voxMat(0x77813f,{noise:12});
-  const deadWood  = voxMat(0x4a4034,{noise:16});
-  const boneMat   = new THREE.MeshLambertMaterial({color:0xc9c3ac});
-  const bronzeMat = metalMatP(0x8a7434,60,0xd8c48a);
-  const potMat    = voxMat(0x8a5a34,{noise:14});
-  const darkMat   = new THREE.MeshLambertMaterial({color:0x0a0c08});
+  const A = hydraArena, R = 22, SH = 9.4;                                 // SH: a whole column's shaft
+  const rnd = (i,k) => Math.abs((Math.sin(i*12.9898 + k*78.233)*43758.5453) % 1);
+  const lam = (c, u, v) => { const t = _finish(c, 1); t.repeat.set(u||1, v||u||1); return new THREE.MeshLambertMaterial({map:t}); };
+  const flag     = [0,1,2].map(k => lam(lernaFlagTex(k))), marble = lam(lernaStoneTex()), trim = marble;
+  const drumDry  = lam(lernaDrumTex(false), 2.5, 1), drumWet = lam(lernaDrumTex(true), 2.5, 1);
+  const ashlar   = lam(lernaAshlarTex(false)), ashlarWet = lam(lernaAshlarTex(true));
+  const rockMat  = lam(lernaRockTex()), frieze = lam(lernaFriezeTex());
+  const core     = new THREE.MeshLambertMaterial({color:0x2c2e42});
+  const paintRed = voxMat(0x8c4742,{noise:16}), paintBlue = voxMat(0x3c5c86,{noise:16});
+  const rockDark = new THREE.MeshLambertMaterial({map:rockMat.map, color:0x6a6a88}), mud = voxMat(0x2b2f3a,{noise:14});
+  const moss     = voxMat(0x3e6f4b,{noise:18}), mossDark = voxMat(0x2b5240,{noise:16});
+  const reed     = voxMat(0x66803f,{noise:14}), reed2 = voxMat(0x466a46,{noise:14});
+  const deadWood = voxMat(0x40364a,{noise:14});
+  const bone     = new THREE.MeshLambertMaterial({color:0xcdc6b2}), pot = voxMat(0x8e5238,{noise:14});
+  const bronze   = metalMatP(0x5d9484,40,0x8fc8b4), gilt = metalMatP(0x9a7836,60,0xd8c48a);
+  const black    = new THREE.MeshLambertMaterial({color:0x030308});
 
-  const hb=(w,h,d,mat,x,y,z)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
-    m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; A.add(m); return m; };
-  // deterministic hash — the old build used Math.random() in four places
-  const rnd=(i,k)=>Math.abs((Math.sin(i*12.9898+k*78.233)*43758.5453)%1);
+  const put = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true; A.add(m); return m; };
+  const hb  = (w,h,d,mat,x,y,z,ry) => { const m = put(new THREE.BoxGeometry(w,h,d), mat, x,y,z); if(ry) m.rotation.y = ry; return m; };
+  // a box with its texture laid in metres (`s` to the tile) instead of stretched over each face, so a wall's courses
+  // run on level from one block to the next whatever their sizes
+  const laid = (w,h,d,s) => {
+    const g = new THREE.BoxGeometry(w,h,d), uv = g.attributes.uv;
+    if(!uv || !uv.setXY) return g;
+    [[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]].forEach(([a,b],f) => { for(let i=f*4;i<f*4+4;i++) uv.setXY(i, uv.getX(i)*a/s, uv.getY(i)*b/s); });
+    g.type = 'BufferGeometry';                                            // already tiled: tileFor() must not do it again
+    return g;
+  };
+  const st  = (w,h,d,mat,x,y,z,s) => put(laid(w,h,d,s||2.2), mat, x,y,z);
+  const cyl = (rt,rb,h,mat,x,y,z,seg) => put(new THREE.CylinderGeometry(rt,rb,h,seg||20), mat, x,y,z);
+  // a square beam from one point to another. A box's own +Y lands on (-sin rz, cos rx cos rz, sin rx cos rz), so
+  // these two angles point it down any line, and a chain of them always meets
+  const beam = (p, q, w, mat, d) => {
+    const dx = q[0]-p[0], dy = q[1]-p[1], dz = q[2]-p[2], L = Math.hypot(dx,dy,dz);
+    if(mat.map) mustRepeat(mat.map);
+    const m = st(w, L + w*0.5, d||w, mat, (p[0]+q[0])/2, (p[1]+q[1])/2, (p[2]+q[2])/2, 1);
+    m.rotation.x = Math.atan2(dz, dy); m.rotation.z = -Math.asin(Math.max(-1, Math.min(1, dx/L))); return m;
+  };
 
-  const R=22;
+  // ================= THE WATER, AND THE FLOOR IT HAS TAKEN =================
+  // One sheet of water, inside the temple and out: it stands a hand below the dry flagstones and over the sunk ones.
+  hb(120,0.5,120, mud, 0,-1.45,0);
+  const waterMat = new THREE.MeshPhongMaterial({map:(() => { const t = _finish(lernaWaterTex(), 60); return t; })(), color:0xffffff,
+    shininess:WATER_SHINE, specular:WATER_SPEC, transparent:true, opacity:0.80, emissive:0x070b16});
+  waterMat.userData.noLightmap = true;                                    // no other map's lamps on it (see bakeLightmap)
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(360,360), waterMat);
+  water.rotation.x = -Math.PI/2; water.position.y = -0.07; water.receiveShadow = true; water.raycast = () => {};
+  water.renderOrder = -2;   // under the mist, which has to be drawn over it
+  water.userData.isWater = true; water.userData.baseY = -0.07; water.userData.wavePhase = 0; A.add(water);
+  // Dry stones top out at 0 to -0.03 and sunk ones below -0.13: the ripple sweep moves the water 0.03 either way, so
+  // it never crosses a stone's face. Every actor stands at y=0, so nothing may stand higher.
+  // Laid in a running bond, so no joint runs on from row to row.
+  const flagGeo = (w,h,d,v) => {                                          // one of the four stones on the texture, on every face
+    const g = new THREE.BoxGeometry(w,h,d), uv = g.attributes.uv;
+    if(!uv || !uv.setXY) return g;
+    for(let i=0;i<uv.count;i++){ const top = i > 7 && i < 16; uv.setXY(i, (uv.getX(i)*(top ? 1 : 0.98)+(v&1))/2, (uv.getY(i)*(top ? 1 : h/d)+(v>>1))/2); }
+    g.type = 'BufferGeometry'; return g;                                  // see laid()
+  };
+  const N = 20, P = R*2/N;
+  for(let j=0;j<N;j++) for(let i=0;i<=N;i++){
+    const x0 = Math.max(-R, -R+(i-(j%2)*0.5)*P), x1 = Math.min(R, -R+(i+1-(j%2)*0.5)*P), w = x1-x0;
+    if(w < 0.2) continue;
+    const x = (x0+x1)/2, z = -R+(j+0.5)*P, s = i*(N+1)+j;
+    const q = ((x-LERNA_POOL.x)/LERNA_POOL.rx)**2 + ((z-LERNA_POOL.z)/LERNA_POOL.rz)**2;
+    if(q < 0.80 + rnd(s,1)*0.30) continue;                                // the pool, with a ragged edge
+    // the aisles have gone down further than the nave, and the stones round the pool are going
+    const sunk = Math.min(1, Math.abs(x)/16)*0.50 + rnd(s,2)*0.62 + (q < 1.9 ? 0.20 : 0) > 0.70;
+    const m = put(flagGeo(w-0.05, 0.5, P-0.05, (rnd(s,5)*4)|0), sunk ? flag[2] : flag[rnd(s,4) > 0.66 ? 1 : 0], x, -0.25-(sunk ? 0.16+rnd(s,3)*0.13 : rnd(s,3)*0.03), z);
+    if(w > P-0.1) m.rotation.y = ((rnd(s,8)*4)|0)*Math.PI/2;
+    if(sunk){ m.rotation.x = (rnd(s,6)-0.5)*0.024; m.rotation.z = (rnd(s,7)-0.5)*0.024; }
+    m.castShadow = false;
+  }
 
-  // ---- the bog bed and its water. The water surface sits at -0.55, so the platform stands 0.55 proud of
-  // it and its lower steps are already under. Both are boxes, and every reed, stump and drowned stone out
-  // in the marsh roots into one of them, so nothing out there is floating.
-  hb(330,0.5,330, bogMat, 0,-1.90,0);   // 330, not 320: at equal size its side faces coincided with the water's
-  const waterMat = new THREE.MeshPhongMaterial({map:_finish(swampWaterTex(),26), color:0x9fb894,
-    shininess:18, specular:0x44523c, transparent:true, opacity:0.94, emissive:0x0a1408});
-  const water = new THREE.Mesh(new THREE.BoxGeometry(320,1.2,320), waterMat);
-  water.position.set(0,-1.15,0); A.add(water);
+  // ================= THE COLONNADES =================
+  const EY = SH+0.90;                                                     // underside of the entablature
+  function column(x, z, h, i, far){
+    const whole = h >= SH, n = Math.max(1, Math.round(h/1.56)), dh = h/n, rad = y => 1.12 - 0.20*(y/SH);
+    if(!far) st(2.7,0.36,2.7, trim, x,-0.03,z);
+    cyl(rad(h)-0.07, rad(0)-0.07, h, core, x,h/2,z, 12);                  // seen only in the joints between the drums
+    for(let k=0;k<n;k++){
+      const s = i*11+k, wet = k === 0 || (k === 1 && rnd(i,9) > 0.55);
+      cyl(rad((k+1)*dh), rad(k*dh), dh-0.05, wet ? drumWet : drumDry, x+(rnd(s,2)-0.5)*0.05, (k+0.5)*dh, z+(rnd(s,3)-0.5)*0.05, far ? 12 : 20).rotation.y = rnd(s,1)*6.28;
+    }
+    if(whole){                                                            // a Doric capital: the cushion and the slab
+      cyl(1.46,0.92,0.52, marble, x,SH+0.24,z);
+      st(2.9,0.46,2.9, trim, x,SH+0.70,z);
+    } else for(let k=0;k<3;k++){                                          // snapped off: a jagged crown
+      const a = k*2.1+i, m = hb(0.75+rnd(i,k+20)*0.3, 0.5+rnd(i,k+24)*0.7, 0.62, marble, x+Math.cos(a)*0.46, h+0.02, z+Math.sin(a)*0.46, a);
+      m.rotation.z = (rnd(i,k+28)-0.5)*0.5;
+    }
+    if(!far) addBox(x,z,2.5,2.5);
+  }
+  const CX = 11.2;
+  [[-CX,-15,SH],[-CX,-8.5,SH],[-CX,-2,SH],[-CX,4.5,5.4],[-CX,11,3.0],
+   [ CX,-15,SH],[ CX,-8.5,2.7],[CX,-2,SH],[ CX,4.5,SH],[ CX,11,SH]].forEach(([x,z,h],i) => column(x,z,h,i));
+  // An entablature from a to b along one axis at `c` on the other: beams from column to column, a frieze of
+  // triglyphs with what is left of its paint, and a cornice. `cuts` are where one beam ends and the next begins.
+  function entablature(alongX, c, cuts, seed){
+    const bx = (len,h,dep,mat,u,y,off) => alongX ? st(len,h,dep,mat,u,y,c+(off||0)) : st(dep,h,len,mat,c+(off||0),y,u);
+    const a = cuts[0], b = cuts[cuts.length-1];
+    for(let k=0;k<cuts.length-1;k++) bx(cuts[k+1]-cuts[k]-0.05, 1.02, 1.86+(k%2)*0.06, trim, (cuts[k]+cuts[k+1])/2, EY+0.49);
+    bx(b-a-0.24, 0.90, 1.62, ashlar, (a+b)/2, EY+1.42);
+    let q = 0;
+    for(let u=a+0.55; u<=b-0.45; u+=1.62, q++){
+      bx(0.62, 0.83, 1.99, trim, u, EY+1.425);
+      if(u+0.81 < b-0.5 && rnd(seed+q,1) > 0.28) (alongX ? hb(0.80,0.56,1.70, q%2?paintRed:paintBlue, u+0.81,EY+1.42,c) : hb(1.70,0.56,0.80, q%2?paintRed:paintBlue, c,EY+1.42,u+0.81));
+    }
+    bx(b-a+0.30, 0.38, 2.66, trim, (a+b)/2, EY+2.04);
+    for(let u=a+0.7; u<b-0.7; u+=1.5+rnd(seed+u,2)*1.6){                  // weed and creeper hanging off the beams
+      const L = 0.8+rnd(seed+u,3)*2.6, sd = rnd(seed+u,4) > 0.5 ? 1 : -1, w = 0.14+rnd(seed+u,5)*0.2;
+      const v = alongX ? hb(w,L,0.07, rnd(seed+u,6)>0.5?moss:mossDark, u,EY+0.3-L/2,c+sd*1.0) : hb(0.07,L,w, rnd(seed+u,6)>0.5?moss:mossDark, c+sd*1.0,EY+0.3-L/2,u);
+      v.castShadow = false;
+    }
+  }
+  entablature(false, -CX, [-18.4,-15,-8.5,-2,-1.0], 3);
+  entablature(false,  CX, [-3.1,-2,4.5,11,12.2], 40);
+  // the next beam along, down at one end: from the last whole column on the left to the broken one
+  { const m = st(1.8,1.0,7.6, trim, -CX,8.05,1.35); m.rotation.x = 0.60; }
+  { const m = st(1.7,0.9,3.2, trim, -CX+0.5,0.42,8.0); m.rotation.y = 0.35; m.rotation.x = 0.05; addBox(-CX+0.5,8.0,2.4,3.4); }
 
-  // ---- the platform. Floor top lands on EXACTLY y=0: spawnBot() puts every actor at y=0 with no terrain
-  // sampling, so any other value buries or floats every actor in the arena by the difference.
-  hb(R*2,      0.60, R*2,      marbleMat, 0,-0.30,0);
-  hb(R*2+1.6,  0.40, R*2+1.6,  stoneMat,  0,-0.55,0);   // -0.75..-0.35, tucked up inside the floor slab
-  hb(R*2+3.4,  0.42, R*2+3.4,  stoneDark, 0,-0.92,0);   // -1.13..-0.71, the drowned bottom step
-  // kerb. Sunk to -0.2 so its underside is INSIDE the floor slab rather than resting exactly on the
-  // floor's top face, which is a z-fight running the entire length of all four sides.
-  // 41.6 long, not 44: the corner pylons' colliders reach in to 20.85, so a full-length run overlapped
-  // every one of them. The pylons close the corners visually anyway.
-  [[0,-R,41.6,1.2],[0,R,41.6,1.2],[-R,0,1.2,41.6],[R,0,1.2,41.6]].forEach(([x,z,w,d])=>{
-    hb(w,1.1,d, stoneMat, x,0.35,z); addBox(x,z,w,d);
-    hb(w*0.97,0.16,d*0.97, stoneDark, x,0.96,z);        // a capping course along the top of the kerb
-  });
-  // corner pylons, so the square reads as built rather than cut out
-  [[-R,-R],[R,-R],[-R,R],[R,R]].forEach(([px,pz],i)=>{
-    hb(2.0,1.9,2.0, stoneMat,  px,0.55,pz);
-    hb(2.3,0.28,2.3, stoneDark, px,1.60,pz);   // each course bites UP into the one below rather than
-    hb(1.1,0.96,1.1, marbleTrim, px,2.16,pz);  // resting exactly on its top face
-    hb(0.5,0.5,0.5, bronzeMat,  px,2.85,pz);
-    addBox(px,pz,2.3,2.3);
-  });
+  // ================= THE TEMPLE FRONT, AND THE CAVE BEHIND IT =================
+  const FZ = -19.6;
+  [[-13.6,SH],[-6.9,SH],[6.9,SH],[13.6,4.8]].forEach(([x,h],i) => column(x,FZ,h,20+i));
+  entablature(true, FZ, [-15.1,-13.6,-6.9,-0.12], 70);
+  entablature(true, FZ, [0.12,6.9,8.5], 90);
+  // the gable, broken away on the right
+  for(let k=0;k<7;k++){
+    const half = 15.0*(1-k/7.2), l = -half, r = Math.min(half, 8.2-(k%2)*1.2-k*0.42);
+    if(r-l > 0.8) st(r-l, 0.66, 1.44-k*0.03, ashlar, (l+r)/2, EY+2.52+k*0.62, FZ);
+  }
+  const AY = EY+2.30+7.0*0.62;                                            // the peak
+  { const L = Math.hypot(15.4,AY-EY-2.2), m = st(L,0.44,2.3, trim, -7.7,(AY+EY+2.4)/2,FZ); m.rotation.z = Math.atan2(AY-EY-2.2,15.4); }
+  { const fall = Math.atan2(AY-EY-2.2,15.4), L = 5.4, m = st(L,0.44,2.36, trim, Math.cos(fall)*L/2-0.1,AY+0.12-Math.sin(fall)*L/2,FZ); m.rotation.z = -fall; }
+  // the warning over the door: a bronze coil and five necks
+  { const by = EY+3.55, bz = FZ+0.80, d = cyl(1.05,1.05,0.22, bronze, -0.6,by,bz, 14); d.rotation.x = Math.PI/2;
+    [-1.15,-0.6,0,0.6,1.15].forEach((a,i) => { const L = 1.5+(2-Math.abs(i-2))*0.34, p = [-0.6+Math.sin(a)*0.8, by+Math.cos(a)*0.55, bz+0.1], q = [-0.6+Math.sin(a)*L*1.25, by+Math.cos(a)*L, bz+0.14];
+      beam(p, q, 0.26, bronze, 0.2); hb(0.50,0.32,0.34, gilt, q[0]+(i<2?-0.1:i>2?0.1:0),q[1]+0.1,q[2]+0.05); }); }
 
-  // ================= THE HERO LANDMARK =================
-  // The Temple of Lerna, out in the marsh at z=-46 — dead centre of the player's sightline from the
-  // entry at (0,17) looking down -Z, and directly behind where the Hydra spawns. The whole thing is
-  // tilted and sinking: a temple that is merely ruined reads as scenery, one that is going down reads as
-  // a place something went wrong. Sightline maths: from eye height 1.7 at z=17, grazing the far kerb top
-  // (0.9 at z=-22), anything above y=0.24 at z=-46 is visible — this stands 13 units tall.
-  (function templeOfLerna(){
-    const T=new THREE.Group(); T.position.set(0,-1.05,-46); T.rotation.z=0.045; T.rotation.x=-0.02; A.add(T);
-    const tb=(w,h,d,mat,x,y,z)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
-      m.position.set(x,y,z); T.add(m); return m; };
-    // krepidoma — three steps, the lowest already under the water
-    tb(23.0,0.60,15.0, ashlarBig, 0,0.30,0);
-    tb(21.4,0.56,13.6, ashlarBig, 0,0.80,0);
-    tb(19.8,0.54,12.4, ashlarBig, 0,1.29,0);            // stylobate top at 1.56 local
-    // cella: a solid block of a building with a black doorway — the mouth of the underworld
-    tb(12.6,6.4,7.6,  ashlarMat, 0,4.75,-2.2);
-    tb(3.0,4.3,0.7,   darkMat,   0,3.75,1.65);          // the doorway itself, set into the cella's face
-    tb(3.9,0.55,1.0,  ashlarBig, 0,6.05,1.62);          // its lintel
-    [-1,1].forEach(sd=> tb(0.75,4.4,0.95, ashlarBig, sd*1.86,3.78,1.62));   // and its jambs
-    // Doric colonnade across the front. Two are snapped off partway and one is missing entirely, so the
-    // row reads as a ruin rather than as a row of identical posts.
-    const colH=[6.6,6.6,2.4,6.6,0,4.1,6.6];
-    for(let i=0;i<7;i++){
-      const cx=-8.4+i*2.8, h=colH[i];
-      if(h<=0) continue;
-      const drums=Math.max(1,Math.round(h/1.35));
-      for(let d0=0;d0<drums;d0++){
-        const dh=h/drums;
-        const dr=new THREE.Mesh(new THREE.CylinderGeometry(0.62-d0*0.012,0.66-d0*0.012,dh*1.03,12), ashlarMat);
-        dr.position.set(cx,1.53+dh*(d0+0.5),4.6); dr.rotation.y=d0*0.26+i*0.11; T.add(dr);
+  // the cliff: courses of boulders stacked round the mouth, stepping back and down away from it
+  const openAt = y => y < 8.9 ? 5.6*Math.sqrt(1 - (y/9.3)**2) : 0;
+  for(let l=0;l<9;l++){
+    const y = l*2.4;
+    [-1,1].forEach(sd => {
+      let u = openAt(y+0.4), k = 0;
+      while(u < 30){
+        const s = l*40+k*2+(sd>0?1:0), w = 3.6+rnd(s,1)*3.6, h = 2.7+rnd(s,2)*0.7, d = 5+rnd(s,3)*3, mid = u+w/2;
+        if(y+h/2 < 20.5-0.36*mid-rnd(s,4)*2.6){
+          const m = put(laid(w+0.5,h,d,3.2), rockMat, sd*mid, y+h/2-1.0, -23.4-d/2-rnd(s,5)*1.0-Math.max(0,mid-8)*0.10-l*0.32);
+          m.rotation.y = (rnd(s,6)-0.5)*0.30; m.rotation.z = (rnd(s,7)-0.5)*0.10;
+          if(rnd(s,8) > 0.62){ const g = hb(w*0.8,0.22,d*0.5, moss, m.position.x,m.position.y+h/2+0.02,m.position.z+d*0.20); g.rotation.copy(m.rotation); }
+        }
+        u += w; k++;
       }
-      if(h>5){                                           // capital, only on the columns still standing
-        tb(1.5,0.30,1.5, ashlarBig, cx,1.53+h+0.15,4.6);
-        tb(1.7,0.28,1.7, stoneDark, cx,1.53+h+0.38,4.6);   // abacus laps the echinus below it
-      }
-    }
-    // entablature and pediment, broken away over the gap where the missing column stood
-    tb(19.4,0.85,1.9, ashlarBig, -1.2,8.62,4.6);
-    tb(19.6,0.44,2.2, stoneDark, -1.2,9.24,4.6);   // oversails the course below rather than matching its width
-    for(let i=0;i<7;i++){                                // triglyph rhythm along the frieze
-      const gx=-8.4+i*2.8; if(gx>7.0) continue;
-      tb(0.55,0.62,0.30, stoneDark, gx,8.62,5.62);
-    }
-    // raking pediment: stacked courses stepping in, snapped off short on the right
-    for(let i=0;i<5;i++){
-      const w=16.2-i*3.3; if(w<=0) continue;
-      tb(w,0.68,1.60-i*0.06, ashlarBig, -2.0-i*0.35,9.78+i*0.62,4.6);  // 0.68 tall on a 0.62 step, and
-    }                                          // each course shallower than the last, so no two share a z face
-    tb(2.2,0.68,1.7, ashlarBig, 5.6,9.74,4.6);           // the one surviving fragment of the far side
-    // roof slabs left on the cella, some slipped
-    for(let i=0;i<5;i++){
-      const sx=-5.2+i*2.6, slip=(i===1||i===4)?0.5:0;
-      const sl=tb(2.4,0.34,7.2, stoneDark, sx,7.95-slip,-2.2-slip*0.6);
-      sl.rotation.z=(i===1?0.10:i===4?-0.13:0);
-    }
-    // a column that has come down entirely, lying across the steps in broken drums
-    for(let i=0;i<5;i++){
-      const dr=new THREE.Mesh(new THREE.CylinderGeometry(0.60,0.62,1.28,12), ashlarMat);
-      dr.rotation.z=Math.PI/2; dr.rotation.y=0.13+i*0.05;
-      dr.position.set(9.6+i*0.10, 1.70+i*0.015, 5.9+i*1.34-2.7); T.add(dr);
-    }
-  })();
-
-  // ---- a causeway of half-drowned stepping slabs running from the platform out toward the temple, so
-  // the landmark reads as connected to the place rather than painted on the backdrop
-  for(let i=0;i<9;i++){
-    const t=i/8, sz=1.9-t*0.5;
-    hb(sz,0.5,sz*1.2, ashlarBig, (rnd(i,3)-0.5)*2.6, -0.62-t*0.10, -25.5-i*2.35).rotation.y=(rnd(i,7)-0.5)*0.5;
+    });
   }
-
-  // ================= COMBAT COVER ON THE PLATFORM =================
-  // Sightlines: the player enters at (0,17) and the Hydra spawns at (0,-8), so the middle of that run is
-  // kept open and every piece of cover sits to one side of it or the other.
-  function brokenColumn(x,z,h,i){
-    const drums=Math.max(2,Math.round(h/1.15));
-    for(let s=0;s<drums;s++){
-      const dh=h/drums;
-      const dr=new THREE.Mesh(new THREE.CylinderGeometry(0.54,0.58,dh*1.04,12), marbleTrim);
-      dr.position.set(x,dh*(s+0.5),z); dr.rotation.y=s*0.31+i*0.17; A.add(dr);
-    }
-    hb(1.34,0.26,1.34, stoneDark, x,h+0.11,z);           // the snapped-off top course
-    hb(1.52,0.34,1.52, stoneMat,  x,-0.05,z);            // and a base plinth biting into the floor
-    addBox(x,z,1.5,1.5);
+  // inside: arches of darker rock closing down on nothing
+  for(let r=0;r<4;r++){
+    const z = -30.5-r*3.0, hw = 5.3-r*0.62, top = 8.3-r*0.95;
+    [-1,1].forEach(sd => { const m = st(4,top+2,3.2, rockDark, sd*(hw+1.8),top/2-1,z,3.2); m.rotation.z = sd*0.10; });
+    st(hw*2+3,2.6,3.2, rockDark, (r%2-0.5)*0.4,top+0.9,z,3.2);
   }
-  brokenColumn(-16,-14,4.6,0); brokenColumn(15,-15,3.2,1); brokenColumn(-19.4,4.2,4.2,2);
-  brokenColumn(18.5,6,5.2,3);  brokenColumn(-9,17.5,2.8,4); brokenColumn(11,17.5,4.3,5);
-  brokenColumn(-19,-2,3.6,6);  brokenColumn(19,-1,2.6,7);
-
-  // tall ruined walls that fully break line of sight from the Hydra's heads (they fire from up high)
-  function ruinedWall(x,z,rot,i){
-    const wall=new THREE.Group(); wall.position.set(x,0,z); wall.rotation.y=rot||0; A.add(wall);
-    const wb=(w,h,d,mat,px,py,pz)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
-      m.position.set(px,py,pz); wall.add(m); return m; };
-    wb(3.4,3.1,0.5, ashlarMat, 0,1.45,0);      // -0.10..3.00 — top still 3.00, base buried
-    wb(0.5,2.76,2.2, ashlarMat, 1.7,1.22,1.15);  // -0.16, not -0.10: the two panels lap at the L corner
-                                                 // and a shared burial depth gave them a shared underside
-    wb(3.6,0.28,0.66, stoneDark, 0,-0.06,0);             // footing course, sunk into the floor
-    // Broken crenellation. Each cap's height is deterministic and its y is DERIVED from that height, so it
-    // sits on the wall's real top face with a hairline clearance. Previously the heights were random and
-    // the y fixed, so a tall cap sank into the wall and fought its side faces.
-    for(let k=0;k<4;k++){ if(k===2) continue;
-      const capH=0.40+rnd(i,k)*0.30;
-      wb(0.7,capH,0.5, stoneMat, -1.3+k*0.85, 3.0+capH/2+0.02, 0);
-    }
-    wb(2.0,0.34,0.52, stoneDark, -0.5,2.16,0);           // a string course across the face
-    // a lintel that has fallen off the top and come to rest against the foot of the wall
-    const fb=wb(1.9,0.42,0.44, ashlarMat, -0.6,0.21,0.62); fb.rotation.z=0.09;
-    const c=Math.cos(rot||0), s=Math.sin(rot||0), ac=Math.abs(c), as=Math.abs(s);
-      // addBox takes WORLD-axis extents, but this wall is rotated: passing its local w/d put an
-      // axis-aligned box on a turned panel, so part of the panel stuck out of its own collider and
-      // the player could walk into the stone. These are the rotated box's true AABB.
-    // rotation.y sends local +X to (cos,0,-sin) and +Z to (sin,0,cos); this had the TRANSPOSE, so any
-    // collider with a non-zero local z landed mirrored — 1.9 units off its own panel.
-    const add=(lx,lz,w,d)=>{ addBox(x+lx*c + lz*s, z - lx*s + lz*c, w*ac+d*as, w*as+d*ac); };
-    add(0,0,3.6,0.7); add(1.7,1.15,0.5,2.2);
-  }
-  ruinedWall(-11,2,0,0);  ruinedWall(10,-1,Math.PI,1);
-  ruinedWall(-5,11,-0.6,2); ruinedWall(8,11,0.6,3);
-
-  // toppled marble blocks — waist-to-shoulder cover. ONE collider spanning both pieces: the old build
-  // gave each its own box and the two overlapped by 0.6x1.1, which the audit flagged on every run.
-  function fallenBlock(x,z,i){
-    // each block buried to its OWN depth: at a shared -0.10 the two that overlap shared an underside
-    const b1=hb(2.2,1.5,1.6, marbleTrim, x,0.65,z); b1.rotation.y=rnd(i,1)*0.5;
-    const b2=hb(1.4,1.02,1.2, stoneMat,  x+1.3,0.37,z+0.4); b2.rotation.y=-rnd(i,2)*0.4;
-    hb(0.9,0.72,0.8, stoneDark, x-0.9,0.20,z-0.5);
-    addBox(x+0.5,z+0.15,4.2,2.3);
-  }
-  fallenBlock(-15,-3,0); fallenBlock(13,-5,1);
-
-  // ---- the great altar of Hera, off the centre line: the one thing on the platform that is not a ruin,
-  // and the reason a sanctuary is here at all
-  (function altar(){
-    const ax=-6.5, az=-15.5;
-    hb(4.6,0.48,3.0, stoneMat,  ax,0.18,az);   // -0.06: buried into the floor slab, not sitting on it
-    hb(3.9,1.25,2.4, marbleTrim,ax,1.02,az);
-    hb(4.4,0.34,2.8, stoneDark, ax,1.76,az);
-    for(let i=0;i<4;i++) hb(0.34,0.34,0.34, bronzeMat, ax-1.55+i*1.03,2.09,az);   // bronze bosses
-    hb(2.2,0.22,1.4, darkMat,   ax,1.95,az);             // the scorched offering bed
-    hb(1.0,0.56,1.0, bronzeMat, ax+2.9,0.22,az+1.2);     // a tipped-over bronze basin beside it
-    addBox(ax,az,4.7,3.1); addBox(ax+2.9,az+1.2,1.1,1.1);
-  })();
-
-  // ---- bone piles: what is left of everyone who came before. Low cover, and the clearest possible
-  // statement of what the thing in the middle of this arena does.
-  function bonePile(x,z,i){
-    hb(1.7,0.44,1.3, boneMat, x,0.12,z).rotation.y=rnd(i,4)*0.8;
-    for(let k=0;k<5;k++){
-      const rb=hb(0.10,0.10,0.86, boneMat, x-0.5+k*0.25, 0.40+rnd(i,k)*0.10, z+0.1);
-      rb.rotation.x=0.25+rnd(i,k+9)*0.35; rb.rotation.z=(k-2)*0.13;
-    }
-    const sk=hb(0.44,0.40,0.46, boneMat, x+0.7,0.50,z-0.25); sk.rotation.y=0.5+rnd(i,6);
-    hb(0.30,0.14,0.10, darkMat, x+0.7,0.46,z-0.02);      // its eye sockets, facing the player
-    hb(0.9,0.34,0.16, bronzeMat, x-0.75,0.36,z-0.45).rotation.y=rnd(i,8)*0.7;  // a dead hero's shield rim
-    addBox(x,z,2.0,1.6);
-  }
-  bonePile(5,-16,0); bonePile(-13,7,1); bonePile(16,12,2);
-
-  // ---- votive stelae ringing the platform edge, and broken offerings at their feet
-  for(let i=0;i<8;i++){
-    const a=(i/8)*Math.PI*2 + 0.39, sx=Math.cos(a)*19.4, sz=Math.sin(a)*19.4;
-    if(Math.abs(sx)<3 && sz>14) continue;                // keep the player's entry clear
-    hb(1.0,0.44,0.8, stoneMat,  sx,0.12,sz);
-    const sh=1.7+rnd(i,1)*0.5;
-    const st=hb(0.72,sh,0.26, marbleTrim, sx,1.15,sz);
-    st.rotation.y=a; st.rotation.z=(rnd(i,2)-0.5)*0.13;  // each leaning its own way in the soft ground
-    hb(0.84,0.16,0.34, stoneDark, sx,1.15+sh/2-0.05,sz).rotation.y=a;
-    addBox(sx,sz,1.1,0.9);
-  }
-  // broken amphorae and a toppled bronze tripod
-  [[-3.5,-19],[4.2,-18.5],[-17,15],[17,-9]].forEach(([px,pz],i)=>{
-    hb(0.62,0.80,0.62, potMat, px,0.30,pz).rotation.y=rnd(i,5);
-    hb(0.34,0.26,0.34, potMat, px,0.79,pz).rotation.y=rnd(i,6);
-    hb(0.50,0.24,0.44, potMat, px+0.7,0.02,pz+0.3).rotation.y=rnd(i,7)*2.0;
+  hb(22,16,0.6, black, 0,6,-42.5);
+  [-3.7,-1.9,0.2,2.3,4.0].forEach((x,i) => {                              // what fell when it opened, across the threshold
+    const h = 0.9+rnd(i,31)*0.8, m = put(laid(1.7+rnd(i,32)*0.8,h,1.6,3.2), rockMat, x,h/2-0.35,-21.9-rnd(i,33)*0.8);
+    m.rotation.y = rnd(i,34)*1.4; hb(1.2,0.16,1.0, moss, x,h-0.36,-21.8-rnd(i,33)*0.8, m.rotation.y);
   });
-  (function tripod(){
-    const tx=7.5, tz=6.0;
-    for(let i=0;i<3;i++){
-      const a=i/3*Math.PI*2;
-      const lg=hb(0.13,1.15,0.13, bronzeMat, tx+Math.cos(a)*0.34,0.57,tz+Math.sin(a)*0.34);
-      lg.rotation.x=Math.sin(a)*0.16; lg.rotation.z=-Math.cos(a)*0.16;
-    }
-    hb(1.16,0.20,1.16, bronzeMat, tx,1.22,tz);
-    hb(0.86,0.44,0.86, bronzeMat, tx,1.52,tz);
-    hb(0.70,0.12,0.70, darkMat,   tx,1.76,tz);
-    addBox(tx,tz,1.3,1.3);
+  // and it has teeth: rock hanging from the roof of it and standing in the sill
+  [[-2.5,8.9,2.3],[-0.8,8.9,3.1],[0.9,8.9,2.0],[2.4,8.9,2.9],[-3.9,6.5,1.7],[3.8,6.5,2.0]].forEach(([x,y,h],i) => { const m = put(new THREE.ConeGeometry(0.62+h*0.07,h,4), rockMat, x,y-h/2,-24.6-rnd(i,37)*0.7); m.rotation.set(Math.PI,rnd(i,38)*1.5,0); });
+  [[-4.7,1.9],[-2.9,1.5],[1.2,1.7],[3.2,2.2],[5.0,1.6]].forEach(([x,h],i) => { put(new THREE.ConeGeometry(0.60,h,4), rockMat, x,h/2-0.2,-23.1-rnd(i,39)*0.5).rotation.y = rnd(i,40)*1.5; });
+  addBox(0,-21.4,R*2+1,1.6);
+
+  // ================= THE WALLS =================
+  // Coursed stone in 2.5 m lengths, broken down to different heights. The sun's side is low, so the light comes in
+  // over it and lies across the floor; the far side stands high, and takes it full on.
+  const wallH = {
+    w:[7.0,6.2,5.2,4.2,3.4,3.8,2.2,1.0,0.8,0.9,2.0,3.2,4.2,4.2,3.2,4.4,5.2],
+    e:[8.2,8.2,7.2,5.4,3.2,1.0,0.8,3.8,6.6,7.6,7.6,6.8,6.8,5.6,6.6,7.6,7.6],
+    s:[5.2,4.4,3.4,2.4,4.0,4.8,2.2,0.9,0.8,0.9,2.6,5.0,4.2,3.0,3.6,5.2,6.2]};
+  [['w',-21.2],['e',21.2],['s',21.2]].forEach(([side,c],n) => {
+    const alongX = side === 's', bx = (len,h,dep,mat,u,y,off) => alongX ? st(len,h,dep,mat,u,y,c+(off||0)) : st(dep,h,len,mat,c+(off||0),y,u);
+    const inward = c > 0 ? -1 : 1;
+    wallH[side].forEach((h,i) => {
+      const u = -20+i*2.5, s = n*50+i;
+      bx(2.5, h+0.5, 1.24+(i%2)*0.07, ashlar, u, h/2-0.25);
+      if(rnd(s,1) > 0.40){ const w = 0.8+rnd(s,2)*0.9, m = bx(w, 0.5+rnd(s,3)*0.5, 0.96, ashlar, u+(rnd(s,4)-0.5)*1.2, h+0.2); m.rotation.y = (rnd(s,5)-0.5)*0.4; }
+      if(h > 2 && rnd(s,6) > 0.55){ const L = 0.7+rnd(s,7)*1.4, g = bx(0.3+rnd(s,8)*0.7, L, 0.10, rnd(s,9)>0.5?moss:mossDark, u+(rnd(s,10)-0.5)*1.4, h-L/2+0.1, inward*0.66); g.castShadow = false; }
+    });
+    bx(43.6, alongX ? 1.10 : 1.16, 1.56, ashlarWet, 0, 0.34);                             // the stained courses at the waterline
+    if(!alongX) [-15,-8.5,-2,4.5,11].forEach(u => {                       // a pier in the wall behind each column
+      const h = wallH[side][Math.round((u+20)/2.5)]; if(h > 2.4) bx(1.2, h+0.9, 0.5, trim, u, h/2+0.05, inward*0.74);
+    });
+    addBox(alongX ? 0 : c, alongX ? c : 0, alongX ? 44 : 1.7, alongX ? 1.7 : 44);
+  });
+  { const m = hb(0.12,3.2,6.4, frieze, 20.50,3.05,1.25); m.castShadow = false; }   // the old story, on the wall the sun reaches
+  { const m = st(0.34,0.3,6.9, trim, 20.42,4.78,1.25); st(0.34,0.3,6.9, trim, 20.42,1.32,1.25); m.castShadow = false; }
+
+  // ================= COVER IN THE NAVE =================
+  // the broken column on the right, lying where it fell: two drums together and one that rolled
+  [[7.9,-1.7,0.42],[7.3,0.0,0.30],[5.9,4.6,1.15]].forEach(([x,z,ry],i) => {
+    const m = cyl(1.09,1.12,1.62, i===1?drumWet:drumDry, x,0.98,z); m.rotation.set(0,ry,Math.PI/2);
+    const e = cyl(0.99,0.99,1.68, marble, x,0.98,z, 20); e.rotation.copy(m.rotation);   // the cut ends, dressed smooth,
+    const c = hb(0.34,1.72,0.34, black, x,0.98,z); c.rotation.copy(m.rotation);         // with the socket for the dowel
+  });
+  addBox(7.6,-0.85,2.5,3.7); addBox(5.9,4.6,2.3,2.2);
+  // a goddess's head off a statue the size of a house, on its side and up to the cheek in the floor
+  (function(){
+    const G = new THREE.Group(); G.position.set(-6.9,0.95,3.8); G.rotation.set(-0.24,-0.12,0.34); A.add(G);
+    const q = (w,h,d,mat,x,y,z,rx,rz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); if(rx) m.rotation.x = rx; if(rz) m.rotation.z = rz; m.castShadow = m.receiveShadow = true; G.add(m); return m; };
+    const shade = new THREE.MeshLambertMaterial({color:0x8b8a9c}), dark = new THREE.MeshLambertMaterial({color:0x4a4a62});
+    q(1.86,1.70,1.90, marble, 0,0.35,0);                                  // the face, and the jaw under it
+    q(1.52,0.72,1.70, marble, 0,-0.66,0.04); q(0.92,0.40,1.56, marble, 0,-0.98,0.12);
+    q(0.34,0.86,0.36, marble, 0,0.16,1.02); q(0.48,0.20,0.34, shade, 0,-0.26,1.00);        // nose
+    q(1.70,0.24,0.26, marble, 0,0.70,0.98);                               // one straight brow, the Greek way
+    [-1,1].forEach(s => { q(0.50,0.30,0.10, dark, s*0.47,0.42,0.94); q(0.40,0.18,0.10, marble, s*0.47,0.41,0.97); q(0.46,0.07,0.12, shade, s*0.47,0.55,0.98); });
+    q(0.62,0.12,0.16, shade, 0,-0.56,0.92); q(0.50,0.11,0.16, shade, 0,-0.71,0.90);         // lips
+    for(let i=0;i<6;i++) q(0.36,0.46+(i%2)*0.10,0.44, i%2?shade:marble, -0.92+i*0.37,1.10,0.78+(i%2)*0.05);   // waved hair
+    q(2.12,0.62,1.86, marble, 0,1.42,-0.12); q(1.02,0.86,0.80, shade, 0,0.86,-1.20);
+    [-1,1].forEach(s => { q(0.34,1.62,1.30, shade, s*1.02,0.42,-0.16); q(0.30,0.62,0.40, marble, s*1.06,-0.52,0.10); });
+    q(2.20,0.20,0.20, shade, 0,1.44,0.90); for(let i=0;i<5;i++) q(0.20,0.34+(2-Math.abs(i-2))*0.12,0.12, i%2?shade:marble, -0.80+i*0.40,1.64,0.90);   // her diadem
+    q(0.44,0.06,0.5, dark, 0.62,0.02,0.72, 0, 0.7);                       // and the crack through her cheek
+    addBox(-6.9,3.8,3.3,3.0);
   })();
+  // two dressed blocks near the way in, so there is something to get behind from the first second
+  { const m = st(3.1,1.15,1.5, trim, -5.6,0.52,10.2); m.rotation.y = 0.22; const t = st(2.3,1.05,1.36, ashlar, -5.8,1.58,10.2); t.rotation.y = 0.08; addBox(-5.65,10.2,3.3,2.0); }
+
+  // ================= WHAT WAS LEFT BEHIND =================
+  // the aisles: a ribcage longer than a boat, jars, and the arms of everyone who came here to be a hero
+  for(let i=0;i<7;i++){
+    const z = -16.6+i*1.15, k = 1-Math.abs(i-2.6)*0.11;
+    [-1,1].forEach(s => { const x = -17.2+s*0.2; beam([x,2.75*k,z],[x+s*1.25*k,1.9*k,z+0.12],0.20,bone); beam([x+s*1.25*k,1.9*k,z+0.12],[x+s*1.15*k,0.5,z+0.30],0.17,bone); beam([x+s*1.15*k,0.5,z+0.30],[x+s*0.55*k,-0.25,z+0.42],0.14,bone); });
+    hb(0.40,0.34,1.02, bone, -17.2,2.80*k,z); hb(0.16,0.44,0.40, bone, -17.2,2.80*k+0.30,z);
+  }
+  [[-19.3,8.4],[-18.7,9.4],[19.2,-14.2],[18.4,-15.0],[19.4,14.6]].forEach(([x,z],i) => {
+    const m = cyl(0.36,0.20,0.72, pot, x,0.30,z, 10); if(i%3 === 1){ m.rotation.z = 1.45; m.position.y = 0.26; }
+    else { cyl(0.13,0.24,0.26, pot, x,0.76,z, 8); cyl(0.19,0.15,0.10, pot, x,0.92,z, 8); }
+  });
+  [[-9.75,-14.0,0.5,1.2],[9.72,5.4,-0.4,-1.3],[-9.7,-3.1,0.2,1.5],[12.65,-13.6,0.7,0.4]].forEach(([x,z,ry,lean],i) => {
+    const s = cyl(0.66,0.66,0.09, i%2?gilt:bronze, x,0.60,z, 14); s.rotation.set(0,ry,Math.PI/2+(x<0?-0.24:0.24)); s.castShadow = false;
+    const b = cyl(0.50,0.50,0.13, i%2?bronze:gilt, x,0.60,z, 14); b.rotation.copy(s.rotation); const u = cyl(0.20,0.20,0.19, i%2?gilt:bronze, x,0.60,z, 10); u.rotation.copy(s.rotation);
+    beam([x+0.3,-0.2,z+lean*0.6],[x+(x<0?0.75:-0.75),2.3,z+lean],0.06,deadWood); hb(0.05,0.34,0.14, gilt, x+(x<0?0.80:-0.80),2.46,z+lean*1.05);
+  });
+  [[-4.6,-16.6],[3.4,-16.9],[-8.6,-13.4],[8.2,7.4]].forEach(([x,z],i) => {   // skulls by the water
+    hb(0.34,0.30,0.38, bone, x,0.12,z,i*1.3); hb(0.22,0.12,0.10, black, x+Math.sin(i*1.3)*0.17,0.12,z+Math.cos(i*1.3)*0.17,i*1.3); hb(0.60,0.09,0.09, bone, x+0.5,0.05,z+0.2,i*0.9+0.4);
+  });
+
+  // ================= THE FIRES =================
+  // Marsh-gas green, on stone stands, in two rows up the nave to the cave. The light is real (six lamps and one glow
+  // from inside the cave); the flames, their haloes and their reflections are one draw each however many there are.
+  const spots = [[-8.5,8.4],[8.5,8.4],[-8.5,-5.2],[8.5,-5.2],[-5.0,-17.3],[5.0,-17.3]], FY = 1.92;
+  const lights = spots.map(([x,z],i) => {
+    st(0.92,0.34,0.92, trim, x,0.12,z); cyl(0.26,0.34,1.10, drumWet, x,0.78,z, 12);
+    cyl(0.70,0.30,0.42, bronze, x,1.50,z, 12); cyl(0.60,0.60,0.10, black, x,1.70,z, 12);
+    addBox(x,z,1.0,1.0);
+    const L = new THREE.PointLight(0x4dffa6, 1.15, 12); L.position.set(x,2.5,z); A.add(L); return L;
+  });
+  const mouth = new THREE.PointLight(0x46f09a, 1.5, 17); mouth.position.set(0,2.4,-27.2); A.add(mouth); lights.push(mouth);
+  const tip = 0x1fc47e, mid = 0x55f7a6, hot = 0xe2fff0;
+  const flameGeo = tintedBoxes([[0.62,0.30,0.62,0,0.12,0,0.3,mid],[0.46,0.42,0.46,0.02,0.34,0,0.8,hot],[0.34,0.46,0.34,-0.03,0.70,0.02,0.2,mid],[0.20,0.40,0.20,0.03,1.06,0,0.6,tip],[0.10,0.26,0.10,0.00,1.36,0.02,0.1,tip],
+    [0.22,0.40,0.22,0.27,0.40,0.10,0.5,mid],[0.12,0.26,0.12,0.31,0.70,0.10,0.1,tip],[0.20,0.34,0.20,-0.27,0.36,-0.08,0.9,mid],[0.11,0.24,0.11,-0.31,0.62,-0.10,0.4,tip],[0.18,0.30,0.18,0.02,0.36,-0.28,0.3,mid],[0.16,0.28,0.16,-0.05,0.34,0.29,0.7,mid]]);
+  const flames = new THREE.InstancedMesh(flameGeo, new THREE.MeshBasicMaterial({vertexColors:true, fog:false, toneMapped:false}), spots.length);
+  const canvasTex = (w, h, paint, nearest) => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c); t.magFilter = nearest ? THREE.NearestFilter : THREE.LinearFilter; return t; };
+  const glowTex = canvasTex(64, 64, x => { const g = x.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,'rgba(255,255,255,0.85)'); g.addColorStop(0.25,'rgba(255,255,255,0.32)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0,0,64,64); });
+  // a fire's reflection: dashes of light lying on the water, broken by the ripples and thinning toward you
+  const streakTex = canvasTex(32, 64, (x,w,h) => { for(let i=0;i<46;i++){ const j = (rnd(i,41)*h/2|0)*2, k = 1-j/h, ww = 3+(rnd(i,42)*w*0.42*(0.5+0.5*k)|0);
+    x.fillStyle = 'rgba(255,255,255,'+((0.15+0.6*rnd(i,43))*k*k).toFixed(3)+')'; x.fillRect((w/2+(rnd(i,44)-0.5)*w*0.62-ww/2)|0, h-j-2, ww, 2); } }, true);
+  const streakGeo = new THREE.PlaneGeometry(1.5,6.0); streakGeo.rotateX(-Math.PI/2); streakGeo.translate(0,0,3.2);
+  const add = {transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, toneMapped:false};
+  const streaks = new THREE.InstancedMesh(streakGeo, new THREE.MeshBasicMaterial(Object.assign({map:streakTex, color:0x2fd58a, opacity:0.50, fog:true}, add)), spots.length);
+  const glowG = new THREE.BufferGeometry(); glowG.setAttribute('position', new THREE.Float32BufferAttribute([].concat(...spots.map(([x,z]) => [x,FY+0.5,z])), 3));
+  const glow = new THREE.Points(glowG, new THREE.PointsMaterial(Object.assign({map:glowTex, color:0x35d88c, size:6.0, sizeAttenuation:true, opacity:0.55, fog:false}, add)));
+  // fireflies over the water
+  const NF = 90, flyPos = new Float32Array(NF*3), flySeed = [];
+  for(let i=0;i<NF;i++){ const out = i%3 === 0, a = rnd(i,51)*6.28, r = out ? 25+rnd(i,52)*22 : 4+rnd(i,52)*17; flySeed.push([Math.cos(a)*r, 0.35+rnd(i,53)*(out?5:2.8), Math.sin(a)*r, rnd(i,54)*6.28]); }
+  const flyG = new THREE.BufferGeometry(); flyG.setAttribute('position', new THREE.BufferAttribute(flyPos, 3));
+  const flies = new THREE.Points(flyG, new THREE.PointsMaterial(Object.assign({map:glowTex, color:0xc8ff8a, size:0.30, sizeAttenuation:true, opacity:0.9, fog:true}, add)));
+  // Mist lying on the marsh: two sheets of soft noise sliding over each other. How thick it lies is on the sheets'
+  // vertices: deep over the marsh, the pool and the cave's sill, thin in the aisles, next to none where the fight is.
+  const mistAt = (x, z) => {
+    if(Math.abs(x) > 21.5 || z > 21.5 || z < -20) return 1;
+    const q = Math.hypot((x-LERNA_POOL.x)/LERNA_POOL.rx, (z-LERNA_POOL.z)/LERNA_POOL.rz);
+    return Math.min(1, 0.05 + 0.42*Math.max(0, Math.min(1, (Math.abs(x)-10)/6)) + 0.62*Math.max(0, Math.min(1, (1.75-q)/0.9)) + 0.5*Math.max(0, Math.min(1, (-14-z)/4)));
+  };
+  const mistTex = canvasTex(128, 128, (x,w,h) => { for(let i=0;i<30;i++){ const u = rnd(i,61)*w, v = rnd(i,62)*h, r = 12+rnd(i,63)*24;
+    for(let p=-1;p<=1;p++) for(let q=-1;q<=1;q++){ const g = x.createRadialGradient(u+p*w,v+q*h,0,u+p*w,v+q*h,r); g.addColorStop(0,'rgba(255,255,255,0.40)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(u+p*w-r,v+q*h-r,r*2,r*2); } } });
+  mistTex.wrapS = mistTex.wrapT = THREE.RepeatWrapping;
+  const mist = [[0.24,0.80,5],[0.66,0.52,3.4]].map(([y,op,rep],i) => {
+    const t = i ? mistTex.clone() : mistTex; t.needsUpdate = true; t.repeat.set(rep,rep);
+    const g = new THREE.PlaneGeometry(144,144,64,64); g.rotateX(-Math.PI/2);
+    const p = g.attributes.position, rgba = new Float32Array(p.count*4);
+    for(let k=0;k<p.count;k++){ rgba[k*4] = rgba[k*4+1] = rgba[k*4+2] = 1; rgba[k*4+3] = mistAt(p.getX(k), p.getZ(k)); }
+    g.setAttribute('color', new THREE.BufferAttribute(rgba, 4));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({map:t, color:0x9fb2cc, vertexColors:true, transparent:true, opacity:op, depthWrite:false, fog:true}));
+    m.position.y = y; m.renderOrder = -1; return m;                       // before the venom's rings, which must always read
+  });
+  // the sun going down on the left, and the moon coming up opposite, in the gap where the gable has gone
+  const spr = (tex, hex, dir, size, op, blend) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, color:hex, transparent:true, opacity:op, depthWrite:false, fog:false, toneMapped:false, blending:blend?THREE.AdditiveBlending:THREE.NormalBlending}));
+    s.position.copy(dir).multiplyScalar(260); s.scale.setScalar(size); return s; };
+  const low = new THREE.Vector3(LERNA_SUN_DIR.x, 0.12, LERNA_SUN_DIR.z).normalize(), moonDir = new THREE.Vector3(0.36, 0.42, -0.88).normalize();
+  const moonTex = canvasTex(16, 16, x => { for(let j=0;j<16;j++) for(let i=0;i<16;i++){ if(Math.hypot(i-7.5,j-7.5) > 7.4) continue;
+    const n = Math.abs(Math.sin(i*2.1+j*3.9)*917.3%1), d = (Math.hypot(i-5,j-6) < 2.3 || Math.hypot(i-10.5,j-10) < 1.9 || Math.hypot(i-10,j-4) < 1.2); x.fillStyle = d ? '#c9c3cf' : n > 0.5 ? '#f6efdf' : '#eee6d8'; x.fillRect(i,j,1,1); } }, true);
+  const heavens = [spr(glowTex,0xff9a50,low,190,0.75,true), spr(glowTex,0xffe2b0,low,46,1,true), spr(glowTex,0xb9a4e8,moonDir,74,0.42,true), spr(moonTex,0xffffff,moonDir,20,1,false)];
+  [flames,streaks,glow,flies].concat(mist,heavens).forEach(o => { o.raycast = () => {}; o.frustumCulled = false; A.add(o); });
 
   // ================= THE MARSH =================
-  // Everything past the kerb. No colliders out here — the kerb already stops the player — but every piece
-  // roots into the water or the bog bed so none of it reads as floating.
-  // drowned column drums and capitals, half out of the water
-  for(let i=0;i<14;i++){
-    const a=rnd(i,11)*Math.PI*2, r=R+4+rnd(i,12)*30;
-    const dx=Math.cos(a)*r, dz=Math.sin(a)*r;
-    const dr=new THREE.Mesh(new THREE.CylinderGeometry(0.58,0.62,1.1+rnd(i,13),12), ashlarMat);
-    dr.position.set(dx,-0.75+rnd(i,14)*0.4,dz);
-    dr.rotation.z=Math.PI/2*(i%3===0?1:0.12+rnd(i,15)*0.3); dr.rotation.y=rnd(i,16)*3;
-    A.add(dr);
-  }
-  // dead drowned trees — bare trunks with a few snapped limbs, the marsh's vertical rhythm
-  function deadTree(x,z,h,i){
-    const tr=hb(0.44,h,0.44, deadWood, x,-0.6+h/2,z);
-    tr.rotation.z=(rnd(i,21)-0.5)*0.16; tr.rotation.x=(rnd(i,22)-0.5)*0.14;
-    for(let k=0;k<3;k++){
-      const a=rnd(i,k+30)*Math.PI*2, bl=0.9+rnd(i,k+40)*1.1;
-      const br=hb(bl,0.20,0.20, deadWood, x+Math.cos(a)*bl*0.4, -0.6+h*(0.55+k*0.13), z+Math.sin(a)*bl*0.4);
-      br.rotation.y=-a; br.rotation.z=0.3+rnd(i,k+50)*0.4;
+  function deadTree(x, z, h, i){
+    const lean = (rnd(i,71)-0.5)*0.5, tw = (rnd(i,72)-0.5)*0.5, w = 0.34+h*0.045;
+    const p = [[x,-0.6,z],[x+lean*h*0.25,h*0.36,z+tw*h*0.2],[x+lean*h*0.12,h*0.70,z+tw*h*0.42],[x+lean*h*0.42,h,z+tw*h*0.36]];
+    beam(p[0],p[1],w,deadWood); beam(p[1],p[2],w*0.76,deadWood); beam(p[2],p[3],w*0.5,deadWood);
+    for(let k=0;k<6;k++){
+      const b = p[1+(k%3)], a = rnd(i,k+73)*6.28, L = h*(0.18+rnd(i,k+80)*0.18), e = [b[0]+Math.cos(a)*L, b[1]+L*0.45, b[2]+Math.sin(a)*L];
+      beam(b,e,w*0.34,deadWood); beam(e,[e[0]+Math.cos(a+0.7)*L*0.55, e[1]+L*0.62, e[2]+Math.sin(a+0.7)*L*0.55],w*0.2,deadWood);
+      if(k%2 === 0){ const v = hb(0.10,L*0.8,0.10, mossDark, e[0],e[1]-L*0.4,e[2]); v.castShadow = false; }
     }
-    hb(1.3,0.5,1.3, bogMat, x,-0.75,z);                  // the root mound it stands in
+    hb(w*4.2,0.7,w*3.8, mud, x,-0.28,z,i); hb(w*3.0,0.4,w*2.6, moss, x+0.3,0.08,z-0.2,i*0.7);
   }
-  deadTree(-27,-11,5.2,0); deadTree(29,-6,4.4,1);  deadTree(-33,14,6.0,2);
-  deadTree(31,19,5.0,3);   deadTree(-26,28,4.2,4); deadTree(24,32,5.6,5);
-  deadTree(-38,-26,6.4,6); deadTree(36,-30,5.4,7); deadTree(-30,-38,4.8,8);
-  // reed beds — clumped, not scattered, so the marsh has texture instead of confetti
-  for(let cl=0;cl<16;cl++){
-    const ca=rnd(cl,60)*Math.PI*2, cr=R+3.5+rnd(cl,61)*30;
-    const cx=Math.cos(ca)*cr, cz=Math.sin(ca)*cr;
-    for(let k=0;k<7;k++){
-      const rx=cx+(rnd(cl,k+70)-0.5)*3.4, rz=cz+(rnd(cl,k+80)-0.5)*3.4;
-      const h=1.1+rnd(cl,k+90)*1.5;
-      const rd=hb(0.16,h,0.16, k%3===0?reedMat2:reedMat, rx,-0.62+h/2,rz);
-      rd.rotation.z=(rnd(cl,k+100)-0.5)*0.30; rd.rotation.x=(rnd(cl,k+110)-0.5)*0.26;
+  [[-29,0.5,10],[-36,9,12],[-28,17,8],[-43,-15,13],[-27,-13,9],[31,-6,10],[37,9,12],[29,19,8],[45,-16,13],[-13,33,9],[13,35,10],[1,47,12]].forEach(([x,z,h],i) => deadTree(x,z,h,i));
+  for(let cl=0;cl<26;cl++){                                               // reeds, in clumps, each on its own bank
+    const a = rnd(cl,90)*6.28, r = 24.5+rnd(cl,91)*24, cx = Math.cos(a)*r, cz = Math.sin(a)*r;
+    if(cz < -21 && Math.abs(cx) < 30) continue;                           // the cliff stands there
+    for(let k=0;k<8;k++){ const h = 1.2+rnd(cl,k+92)*1.9, m = hb(0.12,h,0.12, k%3?reed:reed2, cx+(rnd(cl,k+101)-0.5)*3.4,h/2-0.3,cz+(rnd(cl,k+110)-0.5)*3.4); m.rotation.z = (rnd(cl,k+119)-0.5)*0.34; m.rotation.x = (rnd(cl,k+128)-0.5)*0.3; m.castShadow = false; }
+    hb(3.2+rnd(cl,137),0.40+rnd(cl,138)*0.10,2.8+rnd(cl,139), moss, cx,-0.10-rnd(cl,140)*0.05,cz,rnd(cl,141)*3).castShadow = false;
+  }
+  [[-19.4,-6.4],[19.3,-6.2],[-19.2,14.8],[18.6,17.8],[-14.5,18.9]].forEach(([x,z],i) => {   // and coming up through the floor
+    for(let k=0;k<7;k++){ const h = 0.8+rnd(i,k+150)*1.2, m = hb(0.10,h,0.10, k%3?reed:reed2, x+(rnd(i,k+157)-0.5)*1.3,h/2-0.2,z+(rnd(i,k+164)-0.5)*1.3); m.rotation.z = (rnd(i,k+171)-0.5)*0.3; m.castShadow = false; }
+  });
+  [[-31,-7,4.2],[-33,5,2.4],[31,2,5.6],[34,-13,3.0],[-9,29,3.4],[9,28,2.2]].forEach(([x,z,h],i) => column(x,z,h,30+i,true));   // the precinct, further out and further gone
+  // the hills behind the marsh, two ranges deep, going to haze: broad steps, each a little off the one below
+  const hill = [new THREE.MeshLambertMaterial({color:0x463d66}), new THREE.MeshLambertMaterial({color:0x6a527c})];
+  for(let i=0;i<34;i++){
+    const far = i%2, a = i/34*6.28+rnd(i,180)*0.10, r = far ? 176 : 122, w = (far?62:40)+rnd(i,181)*26, h = (far?20:9)+rnd(i,182)*(far?16:7);
+    for(let k=0;k<4;k++){
+      const f = [1,0.70,0.44,0.20][k], y = h*[0,0.40,0.70,0.90][k], hh = h*[0.42,0.32,0.22,0.12][k], o = a+(rnd(i,183+k)-0.5)*w*0.18*k/r;
+      const m = hb(w*f,hh,w*0.5*f, hill[far], Math.cos(o)*r,y+hh/2-0.6,Math.sin(o)*r,-o+Math.PI/2); m.castShadow = m.receiveShadow = false;
     }
-    hb(2.8+rnd(cl,130)*0.7,0.34+rnd(cl,131)*0.10,2.8+rnd(cl,132)*0.7, mossMat,
-       cx,-0.655-rnd(cl,133)*0.05,cz);                   // the silt bank the clump grows out of
   }
-  // algae mats drifting on the open water
-  for(let i=0;i<10;i++){
-    const a=rnd(i,120)*Math.PI*2, r=R+6+rnd(i,121)*34;
-    hb(3.2+rnd(i,122)*3.0, 0.18+rnd(i,125)*0.07, 2.4+rnd(i,123)*2.6, mossMat,
-       Math.cos(a)*r, -0.62, Math.sin(a)*r).rotation.y=rnd(i,124)*3;
-  }
-  A.add(new THREE.AmbientLight(0x9fb890, 0.55));
+  A.userData.lerna = {water, flames, streaks, glow, flies, flyPos, flySeed, mist, lights, spots, FY, mx:new THREE.Matrix4(), e:new THREE.Euler(), q:new THREE.Quaternion(), p:new THREE.Vector3(), s:new THREE.Vector3()};
 })();
+// The fires gutter, their reflections lie toward whoever is looking, the mist slides and the fireflies wander.
+function lernaTick(dt, t){
+  const L = hydraArena.userData.lerna, {mx, e, q, p, s} = L;
+  L.spots.forEach(([x,z],i) => {
+    const f = Math.sin(t*9.1+i*2.3)*0.10 + Math.sin(t*15.7+i*4.1)*0.07;
+    q.setFromEuler(e.set(Math.sin(t*3.1+i)*0.06, t*0.9+i*1.3, Math.cos(t*2.7+i*1.9)*0.06));
+    L.flames.setMatrixAt(i, mx.compose(p.set(x,L.FY-0.16,z), q, s.set(1.18-f*0.4, 1.25*(1+f), 1.18-f*0.4)));
+    q.setFromEuler(e.set(0, Math.atan2(camera.position.x-x, camera.position.z-z), 0));
+    L.streaks.setMatrixAt(i, mx.compose(p.set(x,-0.036,z), q, s.set(1+f*0.8, 1, 1)));
+    L.lights[i].intensity = 1.15*(1+f*0.8);
+  });
+  L.lights[6].intensity = 1.5 + Math.sin(t*0.9)*0.35;                     // the cave breathes
+  L.flames.instanceMatrix.needsUpdate = L.streaks.instanceMatrix.needsUpdate = true;
+  L.mist.forEach((m,i) => m.material.map.offset.set(t*(i?0.006:-0.009), t*(i?-0.005:0.004)));
+  for(let i=0;i<L.flySeed.length;i++){
+    const f = L.flySeed[i], k = i*3;
+    L.flyPos[k] = f[0]+Math.sin(t*0.31+f[3])*1.6; L.flyPos[k+1] = f[1]+Math.sin(t*0.53+f[3]*2.1)*0.45; L.flyPos[k+2] = f[2]+Math.cos(t*0.27+f[3]*1.7)*1.6;
+  }
+  L.flies.geometry.attributes.position.needsUpdate = true;
+  L.flies.material.opacity = 0.65+Math.sin(t*2.1)*0.25;
+}
 
 // ===== COLOSSEUM ARENA (Boss III) — a real gladiator PIT: a round sand floor down in the middle, a tall
 // barrier wall containing it, and a full circle of rising banked seating tiers all around you, split by
@@ -4365,6 +4535,7 @@ function clearWorldGroups(){
   // the sun, the sky gradient and Giza's own air go back to the shared defaults; Giza re-applies its own
   sun.position.copy(SUN_DEFAULT); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0; balanceSunW = 1; bkGainFixed = null;
   if(skyDefaultMap && sky.material.map !== skyDefaultMap) sky.material.map = skyDefaultMap;
+  if(sunLent){ sun.color.set(sunLent); sunLent = null; }   // see enterHydraArena()
   gizaAtmos(false);
   const ec = document.getElementById('eracard'); if(ec) ec.classList.remove('on');   // it names the place you just left
   if(introT < 1) endIntro();   // and a swoop from the title cannot carry on into a different map
@@ -18624,250 +18795,209 @@ function makeIfritKing(){
   return g;
 }
 
-// ===== BOSS II — HYDRA: a low serpent body with a central hump and FIVE rising necks, each a chain-built
-// serpentine tower ending in a fanged head with glowing eyes. Built facing +Z (turned via mesh.lookAt() in
-// the shared AI loop). Boss-scaled up at spawn, so keep local proportions modest. =====
-// Redesigned so the silhouette actually reads as "multi-headed serpent" at a glance, not a lizard with
-// lumps on its back: a long tapering serpent trunk (no separate torso/hump blocks), 5 heads fanned out
-// WIDE (not clustered forward) on thin sinuous necks, and heads shaped like an actual snake head — flat
-// wedge skull, a flared cobra-style hood, an open jaw with visible fangs top+bottom, and a forked tongue —
-// instead of the old generic boxy head+snout.
+// ===== BOSS II — THE LERNAEAN HYDRA. One serpent coiled on itself, and five necks out of the middle of it: two heads
+// low and wide, two above them, and over those the one that cannot die, which wears the gold.
+// Each neck is two joints and a head along one S-curve, so it sways, draws back and strikes the way a snake does. The
+// coils are rings that turn against each other as it moves, which reads as the whole length of it sliding over
+// itself, and the tail is a chain that trails wherever the rest has been (hydraTick). It wears one painted coat on one
+// material, so everything on a joint is one draw however many boxes that is. Built facing +Z. =====
+// The coat: eight cells of 32 pixels. scales, ridge, belly plates, fin / horn, mouth, gold, face.
+var _hydraCoat;   // var, like _voxTexCache
+function hydraCoat(){
+  if(_hydraCoat) return _hydraCoat;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+  const x = c.getContext('2d'), h = (i,k) => Math.abs((Math.sin(i*12.9898+k*78.233)*43758.5453)%1);
+  const rgb = (a,k) => 'rgb('+a.map(v => Math.max(0,Math.min(255,v*k))|0).join(',')+')';
+  const cell = (n, fn) => { const X = (n%4)*32, Y = (n>>2)*32; x.save(); x.beginPath(); x.rect(X,Y,32,32); x.clip(); fn((u,v,w,d,f) => { x.fillStyle = f; x.fillRect(X+u,Y+v,w,d); }); x.restore(); };
+  const scales = (base, hi, lo) => px => {                                // rows laid over each other, each scale coming to a point
+    for(let r=8;r>=-1;r--) for(let q=-1;q<5;q++){                         // from the bottom row up: each lies over the one below
+      const u = q*8+(r&1)*4, v = r*4, k = 0.90+h(q+9,r+3)*0.20;
+      [[0,8,4],[1,6,1],[2,4,1],[3,2,1]].reduce((y,[i,w,d]) => { px(u+i-(i?1:0),y+1,w+(i?2:0),d,rgb(lo,k)); px(u+i,y,w,d,rgb(base,k)); return y+d; }, v);
+      px(u+2,v+3,4,1,rgb(hi,k)); px(u+3,v+4,2,1,rgb(hi,k));
+    }
+  };
+  cell(0, scales([58,176,108],[134,226,142],[28,120,92]));
+  cell(1, scales([26,112,112],[62,168,150],[12,70,84]));
+  cell(2, px => { for(let v=0;v<32;v+=8){ px(0,v,32,8,rgb([218,222,146],0.94+h(v,1)*0.1)); px(0,v,32,2,'#f4f6c4'); px(0,v+7,32,1,'#7d8a4c'); } });
+  cell(3, px => { for(let v=0;v<32;v++){ const k = 1-v/32; px(0,v,32,1,rgb([150+k*86,24+k*44,54+k*4],1)); } for(let u=3;u<32;u+=9) px(u,3,1,29,'rgba(70,6,34,0.55)'); });
+  cell(4, px => { for(let v=0;v<32;v+=2) px(0,v,32,2,rgb([246,234,200],1-v/110)); for(let i=0;i<8;i++) px((h(i,2)*28)|0,(h(i,3)*26)|0,2,5,'rgba(120,96,60,0.30)'); });
+  cell(5, px => { px(0,0,32,32,'#7c1430'); for(let v=1;v<32;v+=6) px(0,v,32,3,'#b03048'); });
+  cell(6, px => { for(let v=0;v<32;v+=4) for(let u=0;u<32;u+=4) px(u,v,4,4,rgb([244,184,70],0.86+h(u,v)*0.26)); px(0,0,32,3,'#ffe9a0'); px(0,28,32,4,'#a86c1e'); });
+  cell(7, px => { px(0,0,32,32,'#48c07c'); for(let i=0;i<34;i++) px((h(i,5)*15|0)*2,(h(i,6)*15|0)*2,2,2,h(i,7)>0.4?'rgba(18,96,82,0.55)':'rgba(190,250,170,0.55)'); px(0,0,32,2,'#a4f0a0'); });
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.anisotropy = maxAniso;
+  return _hydraCoat = t;
+}
 function makeHydra(){
-  const g = new THREE.Group();
-  // Purpose-built coats rather than noise: overlapping scale rows on everything the light hits, wide
-  // transverse scutes on the belly. Those two patterns together are what tell you which way up a serpent
-  // is, and no amount of per-pixel noise can say it.
-  const scaleMat = voxMat(0x3a5c3e,{noise:14, pattern:'scales'});
-  const scaleMat2 = voxMat(0x2a4630,{noise:12, pattern:'scales'});
-  const bellyMat = voxMat(0x7a8a5a,{noise:10, pattern:'scute'});
-  const headMat = voxMat(0x35502e,{noise:12, pattern:'scales'});
-  const hoodMat = voxMat(0x86a03a,{noise:12, pattern:'scales'});   // sickly yellow-green cobra hood
-  const gutMat  = new THREE.MeshLambertMaterial({color:0x8e2b2b});  // raw flesh of a severed neck
-  const gutMat2 = new THREE.MeshLambertMaterial({color:0x5a1418});
-  const fangMat = new THREE.MeshLambertMaterial({color:0xe8e4d4});
-  const eyeMat = new THREE.MeshBasicMaterial({color:0xff3a2a,fog:false});
-  const crestMat = voxMat(0x1c2a18,{noise:10});
-  const tongueMat = new THREE.MeshBasicMaterial({color:0xc4283a,fog:false});
-
-  // Serpent trunk: a continuous run of stacked segments from a bulky shoulder mass (where the necks
-  // sprout) tapering back to the tail. The previous proportions made every segment far WIDER than it was
-  // deep (1.55 across, 0.62 front-to-back), so at boss scale the body rendered as one huge flat green wall
-  // filling the screen. Segments are now roughly as deep and tall as they are wide, and the run is longer,
-  // so it reads as a thick coiled serpent body instead of a slab.
-  const trunkSegs = [
-    {z: 0.85, w:1.18, h:1.02, y:0.62}, {z: 0.25, w:1.3,  h:1.14, y:0.66},
-    {z:-0.35, w:1.2,  h:1.04, y:0.62}, {z:-0.95, w:1.0,  h:0.9,  y:0.54},
-    {z:-1.5,  w:0.8,  h:0.72, y:0.44}, {z:-2.0,  w:0.6,  h:0.55, y:0.35},
-    {z:-2.45, w:0.42, h:0.4,  y:0.26},
-  ];
-  // The belly plates hang below each segment's centre, and the lowest reached +0.033 — the whole serpent
-  // hovered a hair off the floor. Dropping every segment by that amount seats it.
-  trunkSegs.forEach(sg=>{ sg.y -= 0.033; });
-  const trunkMeshes = [];
-  trunkSegs.forEach((s,i)=>{
-    const mat = i%2 ? scaleMat2 : scaleMat;
-    const seg=new THREE.Mesh(new THREE.BoxGeometry(s.w,s.h,0.66), mat); seg.position.set(0,s.y,s.z); g.add(seg); trunkMeshes.push(seg);
-    // pale belly plates along the underside
-    // depth scaled off the segment rather than a flat 0.62, and the drop scaled off the segment too:
-    // with one shared depth and one shared ratio, two neighbouring plates' undersides landed 1mm apart
-    const belly=new THREE.Mesh(new THREE.BoxGeometry(s.w*0.6,s.h*0.26,s.w*0.50), bellyMat); belly.position.set(0,s.y-s.h*0.42,s.z); g.add(belly);
-    // dorsal scute ridge along the spine, so the top edge isn't a flat run
-    const scute=new THREE.Mesh(new THREE.BoxGeometry(s.w*0.3,s.h*0.22,0.34), crestMat); scute.position.set(0,s.y+s.h*0.5,s.z); g.add(scute);
-    // lateral scute rows down each flank — they straddle the segment's own side face (inner edge at
-    // 0.47w, outer at 0.57w against the segment's 0.50w) so neither face can settle into its plane
-    [-1,1].forEach(sd=>{
-      const fl=new THREE.Mesh(new THREE.BoxGeometry(s.w*0.10,s.h*0.34,0.50), scaleMat2);
-      fl.position.set(sd*s.w*0.52, s.y-s.h*0.10, s.z); g.add(fl);
-    });
-  });
-  // Shoulder mound the necks physically grow out of. Without this the necks simply began at their baseX
-  // in open air above/beside the trunk; this is the mass that ties all five roots into the body.
-  const shoulder=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.95,1.15), scaleMat); shoulder.position.set(0,0.95,0.5); g.add(shoulder);
-  const shoulderTop=new THREE.Mesh(new THREE.BoxGeometry(1.35,0.4,0.9), scaleMat2); shoulderTop.position.set(0,1.42,0.45); g.add(shoulderTop);
-  // coiled tail tip trailing behind the trunk's last (thinnest) segment. NOTE the axis pairing: these boxes
-  // carry their LENGTH on local Z, and a box rotated by rotation.x=t points its local +Z along
-  // (0,-sin t, cos t) — so the walk must step along that, not along (0, cos t, sin t). Pairing an X
-  // rotation with the wrong sin/cos order is what left the old tail as a row of floating blocks.
-  { let ty=0.3, tz=-2.0, theta=-1.4; const overlap=0.02;
-    [{s:0.34,len:0.42},{s:0.26,len:0.36},{s:0.18,len:0.3},{s:0.11,len:0.24}].forEach(seg=>{
-      const dy=-Math.sin(theta), dz=Math.cos(theta);
-      const m=new THREE.Mesh(new THREE.BoxGeometry(seg.s,seg.s,seg.len), scaleMat);
-      m.position.set(0, ty+(seg.len/2)*dy, tz+(seg.len/2)*dz); m.rotation.x=theta; g.add(m);
-      ty += seg.len*dy - overlap*dy; tz += seg.len*dz - overlap*dz; theta += 0.4;
-    });
-  }
-  // One serpentine neck + head, chain-built rising up while fanning forward AND outward, so the 5 heads
-  // spread wide instead of clustering into a single mass.
-  //
-  // The outward fan is the subtle part. The previous version slid each segment sideways with a bare
-  // `cx = x + lean*(i/seg)` while only ever rotating about X — so segments marched laterally with no
-  // rotation accounting for that drift and separated into a dotted line of floating cubes (the outermost
-  // necks stepped 0.52 sideways per 0.34-wide segment, so the gaps were bigger than the parts). Here the
-  // lateral spread is a real rotation instead: with three.js' XYZ Euler order a box's local +Y ends up
-  // along (-sin phi, cos theta*cos phi, sin theta*cos phi), so the walk steps along exactly that vector
-  // and consecutive segments always meet.
-  // `dt` (the per-segment forward arc step) is passed in rather than fixed, and every neck gets a slightly
-  // different one. Sharing it meant two necks could reach the same (theta, phi) on some segment, and two
-  // boxes at identical angles whose faces land 2.5mm apart fight in the depth buffer. Different arcs also
-  // make the five necks read as five separate animals rather than one shape drawn five times.
-  function neck(baseX, spread, height, dt){
-    // Each neck emerges from a different point on the trunk. They all used to start at the same y and z,
-    // so every neck's first segment was an identical box at an identical height — the inner and outer pairs
-    // overlapped in x and shared both their y and z faces exactly.
-    let x=baseX, y=1.05-Math.abs(baseX)*0.22, z=0.4-Math.abs(baseX)*0.42;
-    // theta = forward arc, phi = outward fan. theta used to start at -1.05, which meant each neck first
-    // leaned BACKWARD before curving over, so the heads finished low and drooping. Starting much closer to
-    // vertical makes the necks rear up and then strike forward.
-    let theta=-0.4, phi=0;
-    // negated so a NEGATIVE `spread` argument fans the neck to the player's left (-X), matching how the
-    // call sites below read: with rotation.z=phi a box's top tilts toward -X for positive phi.
-    const len=0.4, dphi=-spread/height;
-    // direction of the LAST DRAWN segment. The loop increments theta/phi on its way out, so reading them
-    // after it ends gives the angles of a segment that was never built — placing the head along that
-    // over-stepped direction is part of why the heads sat off the ends of the necks.
-    let lastDx=0, lastDy=1, lastDz=0;
-    for(let i=0;i<height;i++){
-      const dx=-Math.sin(phi), dy=Math.cos(theta)*Math.cos(phi), dz=Math.sin(theta)*Math.cos(phi);
-      lastDx=dx; lastDy=dy; lastDz=dz;
-      // taper the neck — thick where it meets the body, thinner near the head
-      const w = 0.34 - (i/height)*0.14;
-      const m=new THREE.Mesh(new THREE.BoxGeometry(w,len,w), i%2?scaleMat2:scaleMat);
-      m.position.set(x+dx*len/2, y+dy*len/2, z+dz*len/2);
-      m.rotation.x=theta; m.rotation.z=phi; g.add(m);
-      // dorsal crest fin, parented to the segment so it inherits both rotations and can't drift off
-      const fin=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.2,0.12), crestMat);
-      fin.position.set(0,0,-0.105); m.add(fin);   // -0.105, not -0.09: at -0.09 its back face was flush with the segment's
-      x+=dx*len; y+=dy*len; z+=dz*len; theta+=dt; phi+=dphi;
+  const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({map:hydraCoat()});
+  mat.userData.hex = 0x3f9a62;
+  const SCALE = 0, RIDGE = 1, BELLY = 2, FIN = 3, HORN = 4, MOUTH = 5, GOLD = 6, FACE = 7;
+  const COIL = [SCALE,SCALE,RIDGE,BELLY,SCALE,SCALE], NECK = [SCALE,SCALE,SCALE,SCALE,BELLY,RIDGE], HEAD = [FACE,FACE,RIDGE,FACE,FACE,RIDGE];
+  // a box wearing one cell of the coat on each face (+x -x +y -y +z -z), as much of the cell as the face is big: the
+  // pattern keeps its size, and a claw-sized box does not carry a whole back's worth of scales
+  const box = (node, w,h,d, x,y,z, cells, rx,ry,rz) => {
+    const geo = new THREE.BoxGeometry(w,h,d), uv = geo.attributes.uv;
+    if(uv && uv.setXY) for(let f=0;f<6;f++){
+      const n = Array.isArray(cells) ? cells[f] : cells, [a,b] = f < 2 ? [d,h] : f < 4 ? [w,d] : [w,h];
+      const pu = Math.max(0.12, Math.min(1, a/0.45))*0.94, pv = Math.max(0.12, Math.min(1, b/0.45))*0.94;
+      for(let i=f*4;i<f*4+4;i++) uv.setXY(i, (n%4 + 0.03 + uv.getX(i)*pu)/4, (1-(n>>2) + 0.03 + uv.getY(i)*pv)/2);
     }
-    // Head, seated ON the neck tip. x/y/z hold the neck's accumulated end point, but the old code offset
-    // the skull a flat +0.12 in Y and +0.18 in Z from there — a fixed world-space nudge that only lines up
-    // if the neck happens to end pointing straight up and forward. The outer necks end angled well out to
-    // the side, so their heads floated off the end of the neck with a visible gap. The offset now runs
-    // along the neck's OWN final direction, so every head meets its neck regardless of how far it fanned.
-    const edx=lastDx, edy=lastDy, edz=lastDz;
-    const hx=x+edx*0.12, hy=y+edy*0.12, hz=z+edz*0.12;
-    // a chunky collar straddling the joint (half behind the tip, half ahead of it) so neck and skull
-    // physically overlap no matter which way the neck ended up pointing
-    // 0.34 tall, not 0.30: as a plain cube its underside landed 1.3mm from the topmost neck segment's,
-    // which is a z-fight on both inner necks.
-    const collar=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.34,0.3), scaleMat2); collar.position.set(x,y,z); g.add(collar);
-    // Every part of the head hangs off this one group, pivoted at the neck tip, so the whole skull can be
-    // angled as a unit. Tipped DOWN: the necks rear up and the heads used to sit level on top of them,
-    // staring straight ahead over the player's head. A striking snake drops its skull to aim along the
-    // bite, and it also puts the fangs and open jaw where they can actually be seen from the ground.
-    // The collar above stays on `g`, not in here — it straddles the neck joint and must not tilt with the
-    // head, or it opens a gap on the underside of every neck.
-    const hd = new THREE.Group();
-    hd.position.set(hx,hy,hz);
-    hd.rotation.x = 0.34;      // ~19 degrees. The necks each end at a different angle, so this is applied
-                               // on top of whatever direction the neck finished in, not instead of it.
-    g.add(hd);
-    const skull=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.28,0.36), headMat); skull.position.set(0,0,0); hd.add(skull);
-    const upperJaw=new THREE.Mesh(new THREE.BoxGeometry(0.31,0.14,0.46), scaleMat2); upperJaw.position.set(0,-0.04,0.3); hd.add(upperJaw);
-    const lowerJaw=new THREE.Mesh(new THREE.BoxGeometry(0.26,0.1,0.38), bellyMat); lowerJaw.position.set(0,-0.19,0.28); lowerJaw.rotation.x=-0.35; hd.add(lowerJaw);
-    // flared hood: two angled plates behind the skull, cobra-style — the single most identifying "snake"
-    // silhouette cue, and it also helps visually separate each of the 5 heads from its neighbours
-    [-1,1].forEach(s=>{
-      const hood=new THREE.Mesh(new THREE.BoxGeometry(0.26,0.32,0.2), hoodMat); hood.position.set(s*0.22,0.02,-0.1); hood.rotation.z=s*0.55; hood.rotation.y=s*0.3; hd.add(hood);
-    });
-    // 0.094, not 0.10: the ridge ran out at z=0.18, which is exactly where the skull does — and this
-    // head is built five times, so that one plane was five of the Hydra's pairs.
-    const browRidge=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.08,0.16), crestMat); browRidge.position.set(0,0.15,0.094); hd.add(browRidge);
-    [-1,1].forEach(s=>{   // swept brow horns, rooted in the ridge
-      const horn=new THREE.Mesh(new THREE.ConeGeometry(0.035,0.17,4), crestMat);
-      horn.position.set(s*0.14,0.24,0.03); horn.rotation.x=-0.42; hd.add(horn);
-    });
-    [-1,1].forEach(s=>{
-      const eye=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.08,0.05), eyeMat); eye.position.set(s*0.13,0.05,0.17); hd.add(eye);
-      // two visible fangs per side — from the upper jaw pointing down, echoing a real snake bite
-      const fangA=new THREE.Mesh(new THREE.ConeGeometry(0.028,0.16,4), fangMat); fangA.position.set(s*0.09,-0.12,0.46); fangA.rotation.x=Math.PI; hd.add(fangA);
-      const fangB=new THREE.Mesh(new THREE.ConeGeometry(0.022,0.11,4), fangMat); fangB.position.set(s*0.15,-0.1,0.42); fangB.rotation.x=Math.PI; hd.add(fangB);
-    });
-    // forked tongue flicking out past the jaw
-    const tongueRoot=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.035,0.24), tongueMat); tongueRoot.position.set(0,-0.15,0.58); hd.add(tongueRoot);
-    [-1,1].forEach(s=>{ const fork=new THREE.Mesh(new THREE.BoxGeometry(0.028,0.028,0.11), tongueMat); fork.position.set(s*0.04,-0.15,0.71); fork.rotation.y=s*0.5; hd.add(fork); });
-  }
-  // ---- SEVERED NECKS. Cut off one head and two grow back: that is the entire point of the Hydra, and
-  // the model had no way of saying it — it was simply a five-headed snake. Each stump runs the same
-  // chained walk as a full neck but stops short, is capped with a raw cross-section on the LAST DRAWN
-  // segment's angles (reading theta/phi after the loop gives a segment that was never built — the bug
-  // that once left every head floating off its neck), and sprouts two half-grown heads from the wound.
-  function stump(baseX, spread, height, dt){
-    let x=baseX, y=1.05-Math.abs(baseX)*0.22, z=0.4-Math.abs(baseX)*0.42;
-    let theta=-0.4, phi=0;
-    const len=0.4, dphi=-spread/height;
-    for(let i=0;i<height;i++){
-      const dx=-Math.sin(phi), dy=Math.cos(theta)*Math.cos(phi), dz=Math.sin(theta)*Math.cos(phi);
-      const w = 0.34 - (i/height)*0.09;
-      const m=new THREE.Mesh(new THREE.BoxGeometry(w,len,w), i%2?scaleMat2:scaleMat);
-      m.position.set(x+dx*len/2, y+dy*len/2, z+dz*len/2);
-      m.rotation.x=theta; m.rotation.z=phi; g.add(m);
-      const fin=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.2,0.12), crestMat);
-      fin.position.set(0,0,-0.105); m.add(fin);
-      x+=dx*len; y+=dy*len; z+=dz*len; theta+=dt; phi+=dphi;
+    geo.type = 'BufferGeometry';                                          // already mapped: see tileFor()
+    const m = new THREE.Mesh(geo, mat); m.position.set(x,y,z); m.rotation.set(rx||0,ry||0,rz||0); m.castShadow = true; node.add(m); return m;
+  };
+  const joint = (parent, x,y,z) => { const n = new THREE.Group(); n.position.set(x,y,z); parent.add(n); return n; };
+
+  // ---- the coils: closed rings, so turning one is the body running round it ----
+  const coil = (R, tube, n, y, rx, rz) => {
+    const tilt = joint(g, 0,y,0), spin = joint(tilt, 0,0,0); tilt.rotation.set(rx,0,rz);
+    for(let i=0;i<n;i++){
+      const a = i/n*Math.PI*2, ca = Math.cos(a), sa = Math.sin(a), L = 2*Math.PI*R/n, e = (i&1)*0.014;   // e: no two neighbours' tops in one plane
+      box(spin, tube*0.52,tube+e,L*1.26, ca*R,0,sa*R, COIL, 0,-a,0);       // three boxes to the length: a round body, near enough
+      box(spin, tube*0.80,tube*0.80+e,L*1.22, ca*R,-0.004,sa*R, [SCALE,SCALE,SCALE,BELLY,SCALE,SCALE], 0,-a,0);
+      box(spin, tube+e,tube*0.50+e,L*1.18, ca*R,-0.008,sa*R, [SCALE,SCALE,SCALE,BELLY,SCALE,SCALE], 0,-a,0);
+      if(i%2 === 0) box(spin, 0.045,0.15,L*0.8, ca*R,tube/2+0.05,sa*R, FIN, 0,-a,0);
     }
-    const cutW = 0.34 - ((height-1)/height)*0.09;
-    // the cap group carries the angles of the segment that was actually drawn last, so the wound face is
-    // square to the neck however far it fanned
-    const cap=new THREE.Group(); cap.position.set(x,y,z);
-    cap.rotation.x=theta-dt; cap.rotation.z=phi-dphi; g.add(cap);
-    const rim=new THREE.Mesh(new THREE.BoxGeometry(cutW*1.14,0.11,cutW*1.14), scaleMat2);
-    rim.position.set(0,-0.03,0); cap.add(rim);                       // swollen lip of scar tissue
-    const flesh=new THREE.Mesh(new THREE.BoxGeometry(cutW*0.88,0.07,cutW*0.88), gutMat);
-    flesh.position.set(0,0.045,0); cap.add(flesh);                   // the open wound
-    const core=new THREE.Mesh(new THREE.BoxGeometry(cutW*0.44,0.05,cutW*0.44), gutMat2);
-    core.position.set(0,0.072,0); cap.add(core);
-    // two half-grown heads pushing out of the cut, leaning apart
-    [-1,1].forEach(sd=>{
-      const bud=new THREE.Group();
-      bud.position.set(sd*cutW*0.24, 0.055, 0);
-      bud.rotation.z=sd*-0.46; bud.rotation.x=-0.16+sd*0.06;
-      cap.add(bud);
-      let by=0;
-      for(let k=0;k<3;k++){
-        const bw=0.155-k*0.022, bl=0.17;
-        const m=new THREE.Mesh(new THREE.BoxGeometry(bw,bl,bw), k%2?scaleMat:scaleMat2);
-        m.position.set(0, by+bl/2, 0); bud.add(m);
-        by += bl*0.88;
-      }
-      const bh=new THREE.Mesh(new THREE.BoxGeometry(0.185,0.135,0.20), headMat);
-      bh.position.set(0, by+0.055, 0.028); bud.add(bh);
-      const bj=new THREE.Mesh(new THREE.BoxGeometry(0.145,0.065,0.20), scaleMat2);
-      bj.position.set(0, by+0.005, 0.115); bud.add(bj);
-      const bl2=new THREE.Mesh(new THREE.BoxGeometry(0.115,0.05,0.16), bellyMat);
-      bl2.position.set(0, by-0.048, 0.105); bud.add(bl2);
-      [-1,1].forEach(e=>{
-        const ey=new THREE.Mesh(new THREE.BoxGeometry(0.042,0.038,0.03), eyeMat);
-        ey.position.set(e*0.058, by+0.085, 0.118); bud.add(ey);
-      });
+    return spin;
+  };
+  const rings = [coil(0.90,0.50,16, 0.252, 0,0), coil(0.70,0.46,14, 0.60, -0.08,0.07), coil(0.44,0.42,10, 0.95, 0.12,-0.10)];
+
+  // ---- the chest they all rise from ----
+  const trunk = joint(g, 0,0.98,0), CHEST = [SCALE,SCALE,RIDGE,SCALE,BELLY,RIDGE];
+  box(trunk, 0.94,0.54,0.80, 0,0.12,-0.04, CHEST); box(trunk, 1.18,0.36,0.70, 0,0.34,-0.07, CHEST); box(trunk, 0.70,0.44,0.94, 0,0.24,-0.02, CHEST);
+  for(let i=0;i<3;i++) box(trunk, 0.06+i*0.008,0.24,0.18, 0,0.52-i*0.24,-0.50-i*0.03, FIN, -0.7,0,0);
+
+  // ---- a neck and its head ----
+  const necks = [];
+  function neck(side, P, w0, w1, hs, king){
+    const at = t => [0,1,2].map(k => (1-t)**3*P[0][k] + 3*(1-t)**2*t*P[1][k] + 3*(1-t)*t*t*P[2][k] + t**3*P[3][k]);
+    const M = at(0.5), E = P[3], S = 10;
+    const a = joint(trunk, ...P[0]), b = joint(a, M[0]-P[0][0],M[1]-P[0][1],M[2]-P[0][2]), h = joint(b, E[0]-M[0],E[1]-M[1],E[2]-M[2]);
+    for(let i=0;i<S;i++){
+      const low = i < S/2, node = low ? a : b, o = low ? P[0] : M, p = at(i/S), q = at((i+1)/S), w = w0+(w1-w0)*(i+0.5)/S;
+      const dx = q[0]-p[0], dy = q[1]-p[1], dz = q[2]-p[2], L = Math.hypot(dx,dy,dz);
+      // along the curve, belly to the front: the same two angles as the arena's beam()
+      const rx = Math.atan2(dz,dy), rz = -Math.asin(dx/L), x = (p[0]+q[0])/2-o[0], y = (p[1]+q[1])/2-o[1], z = (p[2]+q[2])/2-o[2];
+      box(node, w*0.80,L+w*0.34,w, x,y,z, NECK, rx,0,rz);
+      box(node, w*1.08,L+w*0.28,w*0.64, x,y,z, [SCALE,SCALE,SCALE,SCALE,SCALE,RIDGE], rx,0,rz);
+      const k = w*0.5+0.05; box(node, 0.044+(i&1)*0.010,0.13,0.17, x,y+Math.sin(rx)*k,z-Math.cos(rx)*k, FIN, rx,0,rz);
+    }
+    h.scale.setScalar(hs); h.rotation.order = 'YXZ';
+    box(h, 0.42,0.32,0.44, 0,0.05,0.10, HEAD);                             // skull, snout, nose
+    box(h, 0.33,0.19,0.42, 0,0.03,0.46, HEAD); box(h, 0.25,0.14,0.12, 0,0.035,0.70, HEAD);
+    box(h, 0.27,0.03,0.50, 0,-0.075,0.43, MOUTH);
+    [-1,1].forEach(s => {
+      box(h, 0.18,0.08,0.30, s*0.140,0.250,0.17, RIDGE, 0.10,s*0.10,s*-0.26);   // brows, drawn down toward the nose
+      box(h, 0.09,0.13,0.22, s*0.215,-0.06,0.10, FACE);                   // the hinge of the jaw
+      box(h, 0.045,0.19,0.05, s*0.115,-0.145,0.64, HORN); box(h, 0.03,0.09,0.035, s*0.128,-0.109,0.48, HORN); box(h, 0.03,0.08,0.035, s*0.140,-0.106,0.35, HORN);
+      if(!king){ box(h, 0.10,0.10,0.26, s*0.13,0.27,-0.12, HORN, 0.50,0,0); box(h, 0.065,0.065,0.24, s*0.13,0.42,-0.30, HORN, 0.85,0,0); }
     });
+    if(king) for(let i=-2;i<=2;i++){                                      // the deathless head's crown
+      box(h, 0.09,0.30-Math.abs(i)*0.05,0.08, i*0.10,0.33-Math.abs(i)*0.025,-0.02, GOLD, -0.14,0,-i*0.16);
+      if(i%2 === 0) box(h, 0.055,0.10,0.055, i*0.125,0.53-Math.abs(i)*0.06,-0.045, FIN, -0.14,0,-i*0.16);
+    }
+    if(king) box(h, 0.50,0.09,0.36, 0,0.205,-0.03, GOLD);
+    // a hood of webbing on bone spines, wide at the cheeks and low over the crown of the head. Two thirds the size it was
+    // first built: five full ones overlapped into one red wall with the heads lost in it
+    const lean = 0.42, fan = (f, w, L, th, back, cell) => { const r = 0.13+L/2, y = Math.cos(f)*r; box(h, w,L,th, Math.sin(f)*r,0.03+y*Math.cos(lean),-0.12-back-y*Math.sin(lean), cell, -lean,0,-f); };
+    const reach = f => (king ? 0.26 : 0.20) + 0.17*Math.sin(Math.min(1.45, Math.abs(f)));
+    for(let i=0;i<8;i++){ const f = -1.89+i*0.54; fan(f, 0.036, reach(f)+0.06, 0.044+(i&1)*0.010, 0, HORN); if(i < 7) fan(f+0.27, 0.22+0.04*Math.abs(Math.sin(f+0.27)), reach(f+0.27)-0.02, 0.022+(i&1)*0.012, 0.012, FIN); }
+    const j = joint(h, 0,-0.09,0.06);                                     // the lower jaw, on its own hinge
+    box(j, 0.30,0.09,0.60, 0,-0.045,0.32, [FACE,FACE,MOUTH,BELLY,FACE,FACE]); box(j, 0.20,0.07,0.10, 0,-0.05,0.65, FACE);
+    box(j, 0.08,0.025,0.40, 0,0.02,0.34, FIN); [-1,1].forEach(s => { box(j, 0.03,0.10,0.035, s*0.115,0.03,0.56, HORN); box(j, 0.03,0.07,0.03, s*0.125,0.02,0.40, HORN); box(j, 0.035,0.12,0.05, s*0.07,-0.13,0.56, HORN, 0.4,0,0); });
+    // eyes, slit pupils, nostrils, and the venom alight at the back of the throat: all of it glows, all of it one draw
+    const E1 = king ? 0xff5a2a : 0xffc02e, E2 = king ? 0xffb09a : 0xfff0a0, eyes = [[0.15,0.11,0.05, 0,-0.055,0.225, 0, 0x9dff4a]];
+    [-1,1].forEach(s => eyes.push([0.15,0.125,0.15, s*0.158,0.135,0.268, 0, E1], [0.05,0.045,0.156, s*0.192,0.165,0.268, 0, E2], [0.032,0.129,0.158, s*0.142,0.135,0.268, 0, 0x120808], [0.036,0.03,0.02, s*0.065,0.065,0.757, 0, 0x0c2a24]));
+    const glow = new THREE.Mesh(tintedBoxes(eyes), new THREE.MeshBasicMaterial({vertexColors:true, toneMapped:false})); h.add(glow);
+    necks.push({a, b, h, j, side, ex:E[0], ey:E[1]+0.98, ez:E[2], ph:necks.length*1.9, yaw:0, pitch:0.3, open:0});
   }
-  // the two outermost necks are the ones that have been taken off, so the surviving five still read
-  // clearly as a fan and the stumps sit outboard of them where they can be seen
-  stump(-0.78,-1.45, 3, 0.30);
-  stump( 0.78, 1.45, 3, 0.30);
+  neck( 0, [[0,0.42,-0.05],[0,1.22,-0.66],[0,2.00,-0.54],[0,1.90,0.42]], 0.44,0.31, 1.52, true);
+  [-1,1].forEach(s => neck(s, [[s*0.28,0.40,-0.02],[s*0.98,1.06,-0.58],[s*1.46,1.70,-0.38],[s*1.38,1.40,0.62]], 0.38,0.27, 1.24));
+  [-1,1].forEach(s => neck(s, [[s*0.46,0.26,0.02],[s*1.50,0.36,-0.44],[s*2.42,0.94,-0.28],[s*2.34,0.64,0.72]], 0.36,0.25, 1.14));
 
-  // `spread` is a TOTAL FAN ANGLE IN RADIANS, not a lateral distance. It previously carried the old
-  // lean-offset values (1.6 and 2.6) straight over when the fan became a rotation — and 2.6 rad is 149
-  // degrees, so the outer necks rotated well past horizontal and corkscrewed over.
-  //
-  // baseX must stay INSIDE the shoulder mound (half-width 0.85). The previous values (+/-1.0, +/-1.9) put
-  // four of the five necks well outside the body, so they rose out of thin air beside it with a visible
-  // gap. All five now root in the mound and the FAN does the spreading as they rise, which is also how a
-  // hydra's necks actually converge.
-  neck( 0,    0.00, 7, 0.25);   // centre head, tallest, straight up the middle
-  neck(-0.32,-0.75, 6, 0.29);   // inner left / right pair
-  neck( 0.32, 0.75, 6, 0.29);
-  neck(-0.56,-1.15, 5, 0.34);   // outermost pair, splayed clear of their neighbours
-  neck( 0.56, 1.15, 5, 0.34);
+  // ---- the tail: lengths of it, each on its own, laid out straight until the first tick takes hold of them ----
+  const tail = [];
+  for(let i=0;i<9;i++){
+    const w = 0.50-i*0.045, L = 0.42-i*0.014, n = joint(g, -0.30,w*0.5,-1.05-i*0.38);
+    box(n, w*0.74,w,L*1.26, 0,0,-L/2, COIL); box(n, w,w*0.62,L*1.18, 0,-0.01,-L/2, COIL); box(n, 0.045,0.13,L*0.6, 0,w/2+0.04,-L/2, FIN);
+    if(i === 8){ box(n, 0.05,0.30,0.30, 0,0.10,0.10, FIN); box(n, 0.34,0.05,0.26, 0,0,0.10, FIN); }
+    n.rotation.y = Math.PI; tail.push({n, len:L, y:w*0.5});
+  }
 
-  // the AI loop undulates these while the Hydra moves — it has no legs, so this is its walk
-  g.userData.hydraTrunk = trunkMeshes.map(m=>({mesh:m, baseY:m.position.y, z:m.position.z}));
+  g.userData.hydra = {trunk, rings, necks, tail, t:0, next:1, strike:-1, spit:-1};
+  // every one of the five counts as a head to aim at (see headHit)
+  g.userData.heads = {containsPoint(p){ const w = g.localToWorld(p.clone()), q = new THREE.Vector3();
+    return necks.some(n => { n.h.worldToLocal(q.copy(w)); return Math.abs(q.x) < 0.36 && q.y > -0.28 && q.y < 0.52 && q.z > -0.24 && q.z < 0.88; }); }};
+  g.userData.debrisCols = [0x3f9a62, 0x1f6e6a, 0xd8c47a, 0xc03050];
   g.userData.bodyMeshes = [];
   g.traverse(o=>{ if(o.isMesh) g.userData.bodyMeshes.push(o); });
   attachEnemyMarker(g);
   return g;
 }
+const smooth01 = v => { v = Math.max(0, Math.min(1, v)); return v*v*(3-2*v); };
+// Where a head's mouth is in the world right now.
+function hydraMouth(b, i){ const h = b.mesh.userData.hydra.necks[i].h; h.updateWorldMatrix(true, false); return h.localToWorld(new THREE.Vector3(0, -0.04, 0.70)); }
+// Every frame it is up. `up` (0..1) is how far out of the water it has come, `dying` (0..1) how far it has gone down.
+function hydraTick(b, dt, up, dying){
+  const g = b.mesh, H = g.userData.hydra, gait = b.gait || 0, s = g.scale.x, fall = dying || 0;
+  H.t += dt*(b.hp <= b.maxHp*0.3 ? 1.5 : 1);
+  const t = H.t, fold = up === undefined ? 0 : 1 - smooth01((up-0.35)/0.65);
+  H.rings.forEach((r, i) => { r.rotation.y += (i&1 ? -1 : 1)*dt*(0.10 + i*0.04 + gait*(1.3+i*0.5)); });
+  H.trunk.rotation.z = Math.sin(t*0.9)*0.035; H.trunk.rotation.x = Math.sin(t*0.7+1)*0.03;
+  // The head whose turn it is draws back just before its shot leaves (see the boss gun), then darts after it.
+  if(H.strike < 0 && !fall && b.engaged && b.fireCd < 0.26) H.strike = 0;
+  let lunge = 0, bite = 0;
+  if(H.strike >= 0){
+    const k = H.strike += dt;
+    lunge = k < 0.24 ? -smooth01(k/0.24) : k < 0.36 ? -1 + 2*smooth01((k-0.24)/0.12) : 1 - smooth01((k-0.46)/0.5);
+    bite = k < 0.24 ? k : k < 0.46 ? 1 : 1 - smooth01((k-0.46)/0.35);
+    if(k > 0.98){ H.strike = -1; H.next = (H.next + 1 + (Math.random()*3|0)) % 5; }
+  }
+  // Venom: all five rear up, and the middle one spits.
+  let rear = 0, spew = 0;
+  if(H.spit >= 0){ const k = H.spit += dt; rear = k < SPIT_WIND ? smooth01(k/SPIT_WIND) : 1 - smooth01((k-SPIT_WIND)/0.22); spew = k < SPIT_WIND ? smooth01(k/SPIT_WIND)*0.55 : 1 - smooth01((k-SPIT_WIND-0.15)/0.5); if(k > SPIT_WIND+0.8) H.spit = -1; }
+  const eye = g.worldToLocal(camera.position.clone());
+  H.necks.forEach((n, i) => {
+    const mine = i === H.next ? lunge : 0, king = i === 0, p = n.ph, drop = smooth01(fall*1.5 - i*0.12);
+    const ax = Math.sin(t*1.10+p)*0.060 + mine*0.20 - rear*(king?0.24:0.12) + (king && H.spit >= SPIT_WIND ? spew*0.30 : 0) + fold*0.35 + drop*0.95;
+    const az = Math.sin(t*0.83+p*1.7)*0.075 + n.side*fold*0.50 - n.side*drop*0.55;
+    const bx = Math.sin(t*1.43+p+1.1)*0.085 + mine*0.42 - rear*(king?0.34:0.20) + (king && H.spit >= SPIT_WIND ? spew*0.42 : 0) + fold*1.05 + drop*0.75;
+    const bz = Math.sin(t*1.07+p*2.3)*0.070;
+    n.a.rotation.x = ax; n.a.rotation.z = az; n.b.rotation.x = bx; n.b.rotation.z = bz;
+    // each head watches the player by itself, whatever its neck is doing
+    const dx = eye.x-n.ex, dy = eye.y-n.ey, dz = eye.z-n.ez, e = 1 - Math.exp(-dt*6);
+    n.yaw   += (Math.max(-0.75, Math.min(0.75, Math.atan2(dx, Math.max(0.6, dz)) + Math.sin(t*0.6+p*3)*0.10)) - n.yaw)*e;
+    n.pitch += (Math.max(-0.30, Math.min(0.95, Math.atan2(-dy, Math.max(0.6, Math.hypot(dx, dz))))) - n.pitch)*e;
+    n.h.rotation.set(n.pitch*(1-drop) - (ax+bx)*(1-drop*0.8) - rear*0.10, n.yaw*(1-drop), -(az+bz)*0.85*(1-drop) + Math.sin(t*0.9+p)*0.05);
+    n.open += (Math.max(0.10 + Math.sin(t*1.9+p*2)*0.05, i === H.next ? bite*0.62 : 0, king ? spew*0.75 : rear*0.40, fold*0.5, drop*0.55) - n.open)*Math.min(1, dt*22);
+    n.j.rotation.x = n.open;
+  });
+  // The tail: each length is drawn along after the one before it, kept off the coils, with a slow swing running down it.
+  const a = g.localToWorld(new THREE.Vector3(-0.42, 0, -0.80)), q = new THREE.Vector3(), c = g.position;
+  let px = a.x, pz = a.z, lx = -0.42, lz = -0.80;
+  H.tail.forEach((T, i) => {
+    if(T.x === undefined){ q.set(-0.42-i*0.10, 0, -1.2-i*0.40); g.localToWorld(q); T.x = q.x; T.z = q.z; }
+    const w = Math.cos(t*1.5 - i*0.8)*(0.25+gait*0.35)*dt, cw = Math.cos(w), sw = Math.sin(w), L = T.len*s;
+    let dx = T.x-px, dz = T.z-pz; { const nx = dx*cw+dz*sw; dz = dz*cw-dx*sw; dx = nx; }
+    const d = Math.hypot(dx, dz) || 1; T.x = px+dx/d*L; T.z = pz+dz/d*L;
+    const ox = T.x-c.x, oz = T.z-c.z, r = Math.hypot(ox, oz) || 1, keep = 1.26*s;
+    if(r < keep){ T.x = c.x+ox/r*keep; T.z = c.z+oz/r*keep; }
+    g.worldToLocal(q.set(T.x, c.y, T.z)); T.n.position.set(q.x, T.y, q.z);
+    T.n.rotation.y = Math.atan2(q.x-lx, q.z-lz);
+    px = T.x; pz = T.z; lx = q.x; lz = q.z;
+  });
+}
+const SPIT_WIND = 0.45, VENOM_AT = 1.5;   // how long it rears before the venom leaves it, and from the ring showing to the venom landing
+const HYDRA_HOLD = 14;       // how close it comes to someone it can see: all five heads fit the screen from there, under the health bar
+const HYDRA_FALL = 2.0;      // and how long it takes to go down
+const WATER_COLS = [0x3d6f88, 0x9fc6d6, 0x1f4258, 0xd6ecf2], VENOM_COLS = [0x9be35a, 0xc8ff7a, 0x5fae35, 0xe6ffb0];
+// The venom itself, in the air: it leaves the middle head and comes down where the ring already is, as the ring fills.
+function spitVenom(b, at, T){
+  const from = hydraMouth(b, 0), to = new THREE.Vector3(at.x, 0.1, at.z), spec = {grav:11, aoe:true};
+  const v = to.clone().sub(from).divideScalar(T); v.y += 0.5*spec.grav*T;
+  const g = lobModel('venom'); g.position.copy(from);
+  lobs.push({g, kind:'venom', spec, v, t:0, T, to, b, at:from.clone(), landed:false, dmg:0});
+}
+// Up out of the pool, and at the end back down: water thrown up all round it.
+function hydraSplash(x, z, size, cols){ for(let i=0;i<3;i++){ const a = i*2.1+0.4; sandBurst(x+Math.cos(a)*size, 0, z+Math.sin(a)*size, size, cols||WATER_COLS); } }
 
 // ===== BOSS III — COLOSSEUM CHAMPION: a towering armored gladiator. A big humanoid rig in iron/bronze
 // lorica with a crested galea helmet, a huge gladius in one hand and a scutum shield on the other arm.
@@ -19212,7 +19342,7 @@ function spawnBot(x,z,color,pA,pB,weaponType,opts){
     heading:Math.random()*Math.PI*2, wanderT:0, moving:0, facing:0, radius, groundY:spawnY};
   bot.userData.data = data;
   bots.push(data);
-  data.head = measureHead(bot);   // before merging, while the head is still its own boxes
+  data.head = bot.userData.heads || measureHead(bot);   // before merging, while the head is still its own boxes
   if(!window.__nfNoBotMerge) mergeBot(bot);   // the switch is for the check that watches an unbaked rig move
   return bot;
 }
@@ -21933,25 +22063,27 @@ function enterHydraArena(){
   scene.add(hydraArena);
   sky.visible = true;
   activeColliders = hydraColliders;
-  activeHeightZones = heightZonesNone;   // flat platform — heightZonesOriginal is NOT empty, it holds the
+  activeHeightZones = heightZonesNone;   // flat floor — heightZonesOriginal is NOT empty, it holds the
                                          // dead original map's three towers, which put invisible ramps here
-  // Neutral overcast, not a green one. This arena used to run a green cast on five things at once — a
-  // 0x8a9c86 sky, a 0x7f947c fog, a 0x93a894 sky tint, a 0xc3d3b4 hemisphere and a 0xb0c8a4 fill — and
-  // those multiply, so the whole fight rendered through a swamp filter rather than merely being set in a
-  // marsh. The reeds, moss and water are already green materials; the light does not need to be green too.
-  // Same call as the Giza daylight fix.
-  scene.background.set(0xc2cdd4); scene.fog.color.set(0xc4ccc9); scene.fog.near=26; scene.fog.far=110; // bright overcast
-  distantGround.visible=false; // the arena's own 320x320 marsh water sits lower than this plane and would be hidden under it
-  // This function set distantGround directly instead of going through setDistantGround(), which is also
-  // where horizonHaze gets updated — so horizonHaze was never touched here at all. It kept whatever
-  // visibility/colour it last had from an outdoor overworld map and kept tracking the camera in here too,
-  // which is what showed up as an unexplained, wrongly-coloured translucent "wall" standing in the arena.
-  // Boss arenas are enclosed spaces with their own real walls close to the player — the same reasoning
-  // dungeons already use to disable it (see enterDungeon()) applies here.
-  horizonHaze.visible=false;
-  skyTint(0xd4dade); // overcast — neutral grey, not green; without any tint the dome renders bright midday blue
-  hemi.intensity=0.86; hemi.color.set(0xe2e9ee); hemi.groundColor.set(0x4e5449);
-  sun.intensity=0.75; fill.intensity=0.24; fill.color.set(0xd6dce0);
+  // DUSK, in three colours that pull against each other: a low amber sun over the left-hand wall, a violet sky for
+  // everything it does not reach, and the green of the fires. One cast on all of it at once is what this arena has
+  // had before, twice (green, then grey), and both times it read as a filter over the lens and not as light.
+  if(!skyDuskMap) skyDuskMap = skyDuskTexture();
+  sky.material.map = skyDuskMap;
+  skyTint(0xffffff); skyClouds.material.color.set(0x9a6c96);
+  scene.background.set(0xb06a78); scene.fog.color.set(0x8c5a7c); scene.fog.near=34; scene.fog.far=210;
+  distantGround.visible=false;   // the marsh runs to the horizon by itself, and lies lower than this plane
+  horizonHaze.visible=false;     // sized for the open maps; in here it stands as a wall round the arena
+  hemi.intensity=0.60; hemi.color.set(0xa9a2dc); hemi.groundColor.set(0x3c4a56);
+  // the sun's colour is lent: only Giza and the tomb set it, the maps after them wear whatever they left, so this one
+  // gives back what it found (clearWorldGroups)
+  { const a = LIGHT_AUTHORED.get(sun.color); sunLent = new THREE.Color(a.r, a.g, a.b); }
+  sun.intensity=1.55; sun.color.set(0xffa860); fill.intensity=0.24; fill.color.set(0x7fb4c4);
+  balanceSunW = 0.26;   // see balanceLights(): less than the sun's true share of the floor, so that sunlit stone stays warm
+  sun.position.copy(LERNA_SUN_DIR).multiplyScalar(100);
+  sun.shadow.bias = -0.0009; sun.shadow.normalBias = 0.035;   // a sun this low skims the floor (as at Giza)
+  bkGainFixed = 0;   // none of the other maps' lamps, which are baked into every map and show in a dim one
+  const w = hydraArena.userData.lerna.water; if(waterSurfaces.indexOf(w) < 0) waterSurfaces.push(w);
   camera.position.set(0,1.7,17); yaw=targetYaw=0; pitch=targetPitch=0; vel.set(0,0,0); playerHeight=0; stuckTimer=0;
 }
 function enterColosseumArena(){
@@ -23596,14 +23728,14 @@ function ensureDebris(){
 }
 // Sand thrown up where something has just broken the surface: the kill debris, in the desert's colours.
 const SAND_COLS = [0xd8c08a, 0xc9a96e, 0xe6d3a3, 0xb8955c];
-function sandBurst(x, y, z, size){
+function sandBurst(x, y, z, size, cols){
   ensureDebris();
   const s = size || 1;
   for(let i=0;i<14;i++){
     const m = debrisPool[debrisNext = (debrisNext+1) % debrisPool.length];
     const sz = (0.10 + Math.random()*0.14) * Math.max(1, s*0.8);
     m.scale.setScalar(sz); m.userData.sz = sz;
-    m.material.color.setHex(SAND_COLS[i % SAND_COLS.length]);
+    m.material.color.setHex((cols||SAND_COLS)[i % SAND_COLS.length]);
     m.position.set(x + (Math.random()-0.5)*0.9*s, y + 0.1, z + (Math.random()-0.5)*0.9*s);
     m.userData.v.set((Math.random()-0.5)*3.2, 3.2 + Math.random()*3.2, (Math.random()-0.5)*3.2);
     m.userData.floor = y; m.userData.life = 0.9 + Math.random()*0.5;
@@ -23613,11 +23745,14 @@ function sandBurst(x, y, z, size){
 }
 function killFx(bd){
   const g = bd.mesh;
-  dyingBots.push({g, t:0, s:g.scale.x, spin:(Math.random()<0.5?-1:1)});
+  // The Hydra takes its time about it (hydraTick), and nothing it had in the air can hurt anyone now.
+  dyingBots.push({g, t:0, s:g.scale.x, spin:(Math.random()<0.5?-1:1), slow:g.userData.hydra ? bd : null});
+  if(g.userData.hydra){ for(const m of fireMeteors) m.damage = 0; SFX.hydraRise(); }
   ensureDebris();
   // the enemy's own colours, read back off its materials
   _dcols.length = 0;
-  g.traverse(o => {
+  if(g.userData.debrisCols) _dcols.push(...g.userData.debrisCols);
+  else g.traverse(o => {
     const mt = o.isMesh && o.material;
     if(!mt || Array.isArray(mt) || mt.transparent) return;
     const hex = mt.userData.hex !== undefined ? mt.userData.hex : (mt.color && mt.color.getHex() !== 0xffffff ? mt.color.getHex() : null);
@@ -23657,6 +23792,13 @@ function showDamageDir(from){
 function updateFeel(dt){
   for(let i=dyingBots.length-1;i>=0;i--){
     const d = dyingBots[i]; d.t += dt;
+    if(d.slow){   // the necks fall one after another, and what is left melts into its own venom
+      const k = Math.min(1, d.t/HYDRA_FALL), m = smooth01((k-0.55)/0.45);
+      hydraTick(d.slow, dt, undefined, k); d.g.scale.set(d.s*(1+0.22*m), d.s*(1-0.96*m), d.s*(1+0.22*m));
+      if(k > 0.6 && !d.burst){ d.burst = true; hydraSplash(d.g.position.x, d.g.position.z, 1.8, VENOM_COLS); shakeAmt = Math.max(shakeAmt, 0.25); SFX.venomLand(0); }
+      if(k >= 1){ d.g.visible = false; dyingBots.splice(i,1); }
+      continue;
+    }
     const k = Math.min(1, d.t/0.3);
     d.g.rotation.z = d.spin * 1.35 * k*k;
     d.g.scale.setScalar(d.s * (1 - 0.85*k*k));
@@ -23810,7 +23952,7 @@ const SPAWN_POINTS=[[-6,-6],[9,4],[-4.25,10],[-14,-14],[17,-6.5],[4,16],[-25.5,4
 // the same last wave before its boss, and a new player meets the first boss sooner. The scarab swarm, which
 // had the dropped middle pyramid wave to itself, rides in with the second. Cairo keeps one slot: the hub,
 // where no wave spawns.
-const WAVE_COUNTS=[5,4,5, 6,7,6, 7,8,10, 9,10,12];   // slot 5 (Greece's second wave, "wave 4"): 6, was 9
+const WAVE_COUNTS=[5,4,5, 6,7,6, 7,8,8, 9,10,12];   // slot 5 (Greece's second wave, "wave 4"): 6, was 9; slot 8 (Rome's second, "wave 6"): 8, was 10
 // The opening wave is placed by hand, all of it in front of where the player starts (0,10, looking north):
 // it was three enemies 17, 25 and 30 metres off, one of them behind a building, so the first fight of the
 // game was mostly a walk. Five now: an archer and a mummy close enough to be the first thing on screen, the
@@ -23934,6 +24076,7 @@ function clearBots(){
     bots.forEach(b => { scene.remove(b.mesh); freeModel(b.mesh, keep); });
   }
   bots.length = 0;
+  for(let i=dyingBots.length-1;i>=0;i--) if(dyingBots[i].slow) dyingBots.splice(i,1);   // the next stage must not wait for it
 }
 // ---- rising out of the sand ----
 // A buried enemy is alive (the wave is not over) but dormant: invisible, below the surface, skipped by the AI,
@@ -23943,12 +24086,13 @@ const RISE_DUR = 1.05, RISE_DEPTH = 2.4;
 function buryForRise(b, delay){
   b.dormant = true; b.riseIn = delay; b.riseT = undefined;
   b.mesh.visible = false;
-  b.mesh.position.y = (b.groundY||0) - RISE_DEPTH;
+  b.mesh.position.y = (b.groundY||0) - (b.riseDepth||RISE_DEPTH);
 }
 function startRise(b){
   b.riseIn = 0; b.riseT = 0;
   b.mesh.visible = true;
   const p = b.mesh.position, s = b.scale || 1;
+  if(b.skin === 'hydra'){ hydraSplash(p.x, p.z, 2.4); SFX.hydraRise(); shakeAmt = Math.max(shakeAmt, 0.35); return; }
   sandBurst(p.x, b.groundY||0, p.z, s);
   SFX.sandRise(Math.hypot(p.x-camera.position.x, p.z-camera.position.z));
 }
@@ -23976,7 +24120,10 @@ function spawnWave(n){
   // full unscaled waveDiff(8) alone would be ~5.5x base HP, too steep for a first pass on brand new content.
   // Greece's second wave ("wave 4") at 0.78, not 0.88: once its medusas and minotaurs could reach the player it was
   // the hardest fight in the campaign before Rome
-  const diff = pyramid ? waveDiff(n) : roman ? waveDiff(n)*0.72 : waveDiff(n)*(n === 5 ? 0.78 : 0.88);
+  // Rome's second wave (slot 8) at 0.58, not 0.72: it skips a slot, so the curve jumped from 2.7 to 3.9 between Rome's two
+  // waves, a third faster on their feet and more of them, and half the simulated new players died there (none in the
+  // first). Now 3.2, with 8 for 10, three basilisks for five and a slower start (below): 15 of 15 lived, on 44 health or more
+  const diff = pyramid ? waveDiff(n) : roman ? waveDiff(n)*(n === 8 ? 0.58 : 0.72) : waveDiff(n)*(n === 5 ? 0.78 : 0.88);
   for(let i=0;i<count;i++){
     const sp=n===0 ? WAVE1_SPAWNS[i] : SPAWN_POINTS[(i*3 + n*2 + i) % SPAWN_POINTS.length];
     const x=sp[0], z=sp[1];
@@ -23992,7 +24139,8 @@ function spawnWave(n){
       // basilisk (crested serpent, javelin weaponType giving the same ranged/melee-hybrid AI the Greek
       // griffin uses). A single hound pack (3 hounds sharing one HP/AI) is added once per wave below,
       // instead of looping hounds into this roster.
-      skin = (i%2===0) ? 'manticore' : 'basilisk';
+      // One in three is a basilisk in the second wave, not every other one: their spit was 70% of the damage there.
+      skin = (n === 8 ? i%3 !== 1 : i%2 === 0) ? 'manticore' : 'basilisk';
       wt = skin==='basilisk' ? 'javelin' : 'knife';
     } else {
       // Greek era (waves 4-6): Minotaur (front-immune charging brute) / Griffin (dive-then-claw hybrid) /
@@ -24035,7 +24183,10 @@ function spawnWave(n){
   if(pyramid) resetJars();
   // Greece and Rome come in groups: the first three at once, each one after holding back three seconds more (shot,
   // one wakes at once). All of them at once, Greece's second wave was a wall even a good player could not stand.
-  if(!pyramid) bots.forEach((b, i) => { if(i >= 3) b.waitT = (i - 2)*3; });
+  // Rome's second starts with two, and then one every four and a half seconds: at three and three they came faster than a
+  // new player could put them down, and the opening rush alone could kill one in 16 s.
+  const atOnce = n === 8 ? 2 : 3, gap = n === 8 ? 4.5 : 3;
+  if(!pyramid) bots.forEach((b, i) => { if(i >= atOnce) b.waitT = (i - atOnce + 1)*gap; });
   if(pyramid){
     const first = n === 0 ? (isTouch ? 2.6 : 1.4) : (isTouch ? 1.2 : 0.7);
     const step  = n === 0 ? (isTouch ? 2.2 : 1.3) : (isTouch ? 1.0 : 0.55);
@@ -24049,10 +24200,10 @@ function spawnBossFight(){
   clearBots();
   bossNum++;
   bossActive=true;
-  // Boss I = Sandstone Colossus (pyramid dungeon); Boss II = Lernaean Hydra (open-air marsh arena);
+  // Boss I = Sandstone Colossus (pyramid dungeon); Boss II = Lernaean Hydra (the drowned temple of Lerna);
   // Boss III = Colosseum Champion (amphitheatre arena); Boss IV = Ifrit King (Citadel courtyard, the
   // current final boss). Each swaps in its own arena world.
-  let skin, col, hp, scale, speed, label, name;
+  let skin, col, hp, scale, speed, label, name, radius;
   // HP +19-24%, speed +6-10% across the board (2026-09-10 boss pass) — each still keeps its old scale,
   // so a bigger health bar doesn't come with a bigger hitbox.
   if(bossNum===1){
@@ -24060,9 +24211,9 @@ function spawnBossFight(){
     skin='colossus'; col=0xc9a671; hp=1800; scale=3.1; speed=1.65; label='BOSS I'; name='SANDSTONE COLOSSUS';
   } else if(bossNum===2){
     enterHydraArena();
-    // the Hydra 1600, from 2150: with no weapon of the gods to finish it, simulated players were dying with it at 3-27%,
-    // and they land more of their shots on a body this size than a person does ("a bit too hard")
-    skin='hydra'; col=0x35502e; hp=1600; scale=2.4; speed=1.8; label='BOSS II'; name='LERNAEAN HYDRA';
+    // the Hydra 1300, from 1600 (and 2150 before that): still too hard at 1600, where half of the simulated players who
+    // stood and traded with it died
+    skin='hydra'; col=0x35502e; hp=1300; scale=2.2; speed=1.8; label='BOSS II'; name='LERNAEAN HYDRA'; radius=2.6;
   } else if(bossNum===3){
     enterColosseumArena();
     // the Champion 2200, from 2500: without the weapon of the gods simulated players who sidestepped his charges
@@ -24072,9 +24223,11 @@ function spawnBossFight(){
     enterIfritArena();
     skin='ifritking'; col=0xc93a14; hp=2950; scale=2.0; speed=1.9; label='BOSS IV'; name='IFRIT KING';
   }
-  const bmesh=spawnBot(0,-8,col,[-7,0,-8],[7,0,-8],'pistol',{hp, scale, boss:true, speed, skin, diff:1});
+  const bmesh=spawnBot(0,-8,col,[-7,0,-8],[7,0,-8],'pistol',{hp, scale, boss:true, speed, skin, diff:1, radius});
   showBossBar(true, name); setBossBar(bmesh.userData.data);
   // the Colossus wakes: the tomb floor bursts round its feet and the chamber shakes
+  // the Hydra is not there at all, until the pool heaves and it comes up out of it
+  if(bossNum===2){ const b = bmesh.userData.data; b.riseDepth = 8.6; b.riseDur = 1.9; buryForRise(b, 0.9); }
   if(bossNum===1){ sandBurst(0, 0, -8, 3.2); shakeAmt = Math.max(shakeAmt, 0.35); SFX.trebuchetHit(); }
   document.getElementById('wave').textContent = label;
   setEnemyCount('BOSS'); SFX.boss();
@@ -24360,7 +24513,7 @@ function updateWaves(dt){
     }
     // !tripCleared: onAllDead() returns without arming `pending` when a destination is finished, so
     // without this the "all dead" condition stays true and re-fires it every single frame.
-  } else if(gameStarted && !gameWon && !tripCleared && bots.length>0 && bots.filter(b=>b.alive).length===0){
+  } else if(gameStarted && !gameWon && !tripCleared && bots.length>0 && bots.filter(b=>b.alive).length===0 && !dyingBots.some(d => d.slow)){
     SFX.waveClear();
     // a boss down is the moment worth celebrating. Their SDK refuses (and logs an error for) a second call inside a
     // second, which a player can never cause but a fast-forwarded test run can: keep the calls a second apart anyway.
@@ -24492,12 +24645,18 @@ function lobModel(kind){
     const spin = new THREE.Group(); g.add(spin); g.userData.spin = spin;
     const hd = new THREE.Mesh(new THREE.BoxGeometry(0.05,0.05,0.6), voxMat(0x5a3f26,{noise:12})); spin.add(hd);
     const bl = new THREE.Mesh(new THREE.BoxGeometry(0.04,0.24,0.2), metalMatP(0x9aa3ab,70,0xe8eef4)); bl.position.set(0,0.1,0.24); spin.add(bl);
+  } else if(kind === 'venom'){   // a gobbet of it, lumpy and alight, and the drops that come off it as it goes
+    g.userData.roll = add(tintedBoxes([[0.50,0.46,0.56,0,0,0,0,0x7ccf3a], [0.30,0.32,0.34,0.22,0.06,0.06,0.3,0x93e04a], [0.28,0.28,0.32,-0.24,-0.05,-0.04,-0.35,0x69b930],
+      [0.32,0.26,0.30,0.03,0.25,-0.05,0.5,0xa9ee5c], [0.30,0.24,0.30,-0.05,-0.25,0.05,0.2,0x559f28], [0.30,0.30,0.22,0.02,0.02,0.32,0.1,0xb8f56c],
+      [0.14,0.14,0.10,-0.10,0.12,0.40,0,0xf0ffc4], [0.10,0.10,0.10,0.20,0.24,0.16,0.4,0xf0ffc4], [0.26,0.24,0.34,0.02,0,-0.42,0.15,0x69b930],
+      [0.19,0.19,0.24,-0.07,0.07,-0.78,0.5,0x7ccf3a], [0.14,0.14,0.18,0.08,-0.05,-1.08,0.2,0x93e04a], [0.11,0.11,0.13,-0.05,-0.09,-1.34,0.7,0x69b930],
+      [0.08,0.08,0.10,0.05,0.06,-1.60,0.3,0xa9ee5c]], [0.86,0.74,1,0.55,0.93,0.68]), new THREE.MeshBasicMaterial({vertexColors:true, fog:false, toneMapped:false}));
   } else {   // bomb: an iron shell with a lit fuse
     add(new THREE.SphereGeometry(0.2,8,6), new THREE.MeshLambertMaterial({color:0x2a2724}));
     add(new THREE.BoxGeometry(0.05,0.12,0.05), new THREE.MeshLambertMaterial({color:0x8a6a3a}), 0,0.24,0);
     g.userData.spark = add(new THREE.BoxGeometry(0.08,0.08,0.08), new THREE.MeshBasicMaterial({color:0xffb23a, fog:false}), 0,0.32,0);
   }
-  if(kind !== 'bomb'){
+  if(kind !== 'bomb' && kind !== 'venom'){
     // a faint streak behind it, so it reads in the air at range the way the arrows' do (a bomb has its ring)
     const tr = new THREE.Mesh(new THREE.BoxGeometry(0.03,0.03,1.3), new THREE.MeshBasicMaterial({color:0xfff2d0, transparent:true, opacity:0.4, depthWrite:false, fog:false}));
     tr.position.z = -1.0; g.add(tr); g.userData.trail = tr;
@@ -24548,6 +24707,7 @@ function lobTick(dt){
     L.g.lookAt(L.g.position.clone().add(L.v));                          // nose along its flight
     if(L.g.userData.spin) L.g.userData.spin.rotation.x -= dt*16;        // the axe tumbles end over end inside that
     if(L.g.userData.spark) L.g.userData.spark.visible = Math.sin(L.t*40) > 0;
+    if(L.g.userData.roll) L.g.userData.roll.rotation.z = L.t*4;         // the Hydra's venom turns over as it comes
     if(L.t < L.T) continue;
     // arrived where the player was when it was thrown
     if(!L.spec.aoe && !L.hit && L.t - dt < L.T){
@@ -24560,6 +24720,7 @@ function lobTick(dt){
     // missed (or a bomb): it carries on down to the ground and stops there
     const gy = getTerrainHeight(L.g.position.x, L.g.position.z, 99);
     if(L.spec.aoe || L.g.position.y <= gy + 0.05 || L.t > L.T + 1.5){
+      if(L.kind === 'venom') sandBurst(L.to.x, 0, L.to.z, 1.4, VENOM_COLS);
       if(L.spec.aoe || !L.spec.stick){ scene.remove(L.g); freeModel(L.g); lobs.splice(i,1); continue; }
       L.g.position.y = Math.max(L.g.position.y, gy + 0.05); L.landed = true; L.life = 4;   // stuck in the ground a while
       if(L.g.userData.trail) L.g.userData.trail.visible = false;
@@ -24601,7 +24762,7 @@ function warmProps(){
   try {
     ensureDebris();
     const tmp = new THREE.Group(); scene.add(tmp);
-    ['javelin','spikes','axe','bomb'].forEach(k => { const g = lobModel(k); scene.remove(g); tmp.add(g); });
+    ['javelin','spikes','axe','bomb','venom'].forEach(k => { const g = lobModel(k); scene.remove(g); tmp.add(g); });
     const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({color:0xffa030, transparent:true, opacity:0.9, depthWrite:false, fog:false, blending:THREE.AdditiveBlending}));
     tmp.add(ball);
     debrisPool.forEach(m => { m.userData.wasVisible = m.visible; m.visible = true; });
@@ -24658,7 +24819,7 @@ const PLAYER_SHOT = {'Bow':'arrow', 'Hunnish Bow':'arrow', 'Qaws':'arrow', 'Repe
   'Was Scepter':'energy', 'Zahra Gun':'energy', 'Smoking Mirror':'energy'};
 // and each enemy, by skin: a jackal looses arrows, an eagle knight an atlatl dart, a fire lance its burst
 const ENEMY_SHOT = {jackal:'arrow', stalker:'dart', eagleknight:'dart', nisse:'stone', songcrossbowman:'bolt',
-  songfirelance:'fire', hirdman:'javelin', griffin:'dart', basilisk:'venom'};
+  songfirelance:'fire', hirdman:'javelin', griffin:'dart', basilisk:'venom', hydra:'venom'};
 const ENEMY_SHOT_COLOR = {fire:0xff7a2a, venom:0x9be35a};
 // is the line from a shot's origin to the player's eye open? (another enemy in the way does not count, the same
 // rule as an enemy's line of sight)
@@ -25390,6 +25551,24 @@ const SFX = (function(){
       noise(t,0.55,'lowpass',420,0.18*v,1.2,120);
       noise(t+0.05,0.45,'bandpass',1800,0.05*v,1.6,600);
       tone(t,0.40,'sine',70,40,0.10*v,{drive:2});
+    },
+    // the Hydra: up out of the pool; a drawn hiss, then the spit; and the venom landing and eating at the stone
+    hydraRise(){ if(!actx)return; const t=actx.currentTime;
+      noise(t,1.5,'lowpass',240,0.26,0.9,1100);
+      noise(t+0.35,1.3,'bandpass',1500,0.09,0.9,420,true);
+      tone(t+0.20,1.5,'sawtooth',62,38,0.20,{drive:9,detune:18,send:true});
+      tone(t+0.85,0.9,'sawtooth',205,92,0.08,{drive:6,detune:30,send:true});      // throats, not quite together
+      tone(t+0.98,0.8,'sawtooth',262,110,0.06,{drive:6,detune:26,send:true});
+    },
+    hydraSpit(){ if(!actx)return; const t=actx.currentTime;
+      noise(t,0.46,'highpass',2400,0.09,0.8,5200);
+      noise(t+0.45,0.20,'bandpass',900,0.22,1.2,320);
+      tone(t+0.45,0.24,'sawtooth',190,64,0.13,{drive:6,send:true});
+    },
+    venomLand(dist){ if(!actx)return; const t=actx.currentTime, v=Math.max(0.25, 1-Math.min(dist||0,30)/30);
+      noise(t,0.20,'lowpass',950,0.28*v,0.8,150);
+      tone(t,0.22,'sine',96,44,0.20*v,{drive:3});
+      noise(t+0.05,0.75,'highpass',3000,0.06*v,1.2,1700);
     },
     trebuchetHit(){ if(!actx)return; const t=actx.currentTime;
       // the stone arriving: a low impact with a long rubble tail under it
@@ -26253,7 +26432,7 @@ function spawnAoeTelegraph(x,z,opts){
     impacted:false,
     hitRadius: opts.hitRadius!==undefined ? opts.hitRadius : 2.0,
     damage: opts.damage!==undefined ? opts.damage : 24,
-    impactColor: opts.impactColor!==undefined ? opts.impactColor : 0xffd23a});
+    impactColor: opts.impactColor!==undefined ? opts.impactColor : 0xffd23a, snd: opts.snd, from: opts.from!==undefined ? opts.from : 0.3});   // snd: what the landing sounds like, if not an explosion; from: how big the ring starts
 }
 // Ifrit King fire meteor — same numbers it always had, now expressed as one call into the generic spawner.
 function spawnFireMeteor(x,z){
@@ -26344,14 +26523,23 @@ function damageBot(bd, dmg, point){
 // speed, better aim. The trips were tuned on the old rule at their own lower diff (at most ~1.67, so 12 a
 // hit) and keep it.
 const MELEE_CAP = 12, HEAVY_MELEE_CAP = 12, JAVELIN_CAP = 10, SHOT_CAP = 8;
-// The first two waves hit soft: 60% in the first, where the controls are being learned (at full strength its
-// five enemies put a player who stood reading the tutorial on the ground in 42 seconds), and 60% in the
-// second too: at 75% a simulated average player cleared it on 6 health, a new one on 17. Greece's two waves at
-// half as well: at full strength a blow there was twice what it had been a minute before, against six bigger
-// enemies, and the first Greek wave was where players gave up ("too hard"). Measured at half, wave 3 plays like
-// wave 2 (simulated average players end it on 60-72 health), and wave 4 is a step above. From Rome on, full.
-const EARLY_HIT = [0.6, 0.5, 0.5, 0.5];
-function hitScale(b){ return tripDest ? b.diff : (1 + (b.diff - 1)*0.5) * (!inNileArea && !bossActive && EARLY_HIT[waveIdx] || 1); }
+// An ordinary shooter's best aim, up close; it falls off with distance from there (see hitChance in the AI loop).
+// It was 82%, applied AFTER the fall-off, so the better shots never fell off at all: from Greece's second wave on
+// the curve passes it, and a basilisk in Rome's second wave landed 82% of its javelins out to 18 m, 79% at 20 m.
+// Every Roman thrower sat at it, and it was most of what killed players in Rome. Nothing before Greece's second wave, and
+// nothing on the trips (at most ~60%), comes near it. The bosses keep their own aim (BOSS_GUN).
+const SHOT_HIT_CAP = 0.7;
+// How hard a blow lands in each of the campaign's waves, on top of the curve. The first two hit soft: 60% in
+// the first, where the controls are being learned (at full strength its five enemies put a player who stood
+// reading the tutorial on the ground in 42 seconds), and half in the second: at 75% a simulated average
+// player cleared it on 6 health, a new one on 17. Greece's two waves at half as well: at full strength a blow
+// there was twice what it had been a minute before, against six bigger enemies, and the first Greek wave was
+// where players gave up ("too hard"). Measured at half, wave 3 plays like wave 2 (simulated average players
+// end it on 60-72 health), and wave 4 is a step above. Rome was at full: a manticore's blow went from 5 in
+// Greece to 10, a javelin from 4 to 9 and then 10, and Rome "as a whole" was too hard. At 65% and 60% its
+// two waves climb from Greece's in steps (blows of 7 and 8, javelins of 6 and 7) instead of doubling.
+const WAVE_HIT = [0.6, 0.5, 0.5, 0.5, 0.65, 0.6];
+function hitScale(b){ return tripDest ? b.diff : (1 + (b.diff - 1)*0.5) * (!inNileArea && !bossActive && WAVE_HIT[waveIdx] || 1); }
 function meleeDamage(b){
   // 11, capped at 14: it was 14 capped at 18, numbers nobody had felt, because until her reach was measured from her
   // own body she stopped too far off to land a blow at all (see `reach` in the AI loop)
@@ -26365,13 +26553,13 @@ function rangedDamage(b, javelin){ return Math.min(javelin ? JAVELIN_CAP : SHOT_
 // to 80% of them landing, 11 a hit, past every cap the waves were given above. A hit is decided as the shot is
 // loosed, so nothing but cover dodges it, and simulated players who stood and shot were dead in 6 to 19 seconds at
 // the first three bosses, 17 times out of 18, most with the boss still above half. The Sandstone Colossus is the
-// first boss of the game, a minute and a half in. So the campaign's three bosses fire about once a second and hit soft, each a little faster than the last, and what they mostly hurt you with
+// first boss of the game, a minute and a half in. So the campaign's three bosses fire about once a second (the Hydra slower still) and hit soft, and what they mostly hurt you with
 // is their own attacks (quake and boulder, venom, charge and tigers), which can be seen coming and got out of the
 // way of. The trips' bosses, and the Ifrit King, keep the old gun.
 //   every: seconds between shots [least, most]; hit: chance a shot lands point-blank (less with distance); dmg: a hit
 const BOSS_GUN = {
   colossus: {every:[1.0, 1.5],  hit:0.62, dmg:5},
-  hydra:    {every:[0.9, 1.4],  hit:0.65, dmg:5},
+  hydra:    {every:[1.4, 2.1],  hit:0.60, dmg:6},   // slower than the Colossus: "we need the Hydra to be easier" (every 0.9-1.4 s before); 6, from 5: then "slightly more damage"
   champion: {every:[0.8, 1.25], hit:0.68, dmg:5},
 };
 const BOSS_GUN_OLD = {every:[0.28, 0.68], hit:0.8, dmg:11};
@@ -26740,6 +26928,7 @@ function animate(){
   if(fjordWorld.parent) fjordTick(dt, t);
   if(linanWorld.parent) linanTick(dt, t);
   if(xiangyangWorld.parent) xiangyangTick(dt, t);
+  if(hydraArena.parent) lernaTick(dt, t);
 
   // ----- player movement (disabled while dead), velocity-smoothed -----
   if(player.alive){
@@ -27041,14 +27230,14 @@ function animate(){
     const m=fireMeteors[i]; m.t+=dt;
     if(!m.impacted){
       const growT = Math.min(1, m.t/m.impactAt);
-      m.ring.scale.setScalar(0.3+growT*0.7);
+      m.ring.scale.setScalar(m.from+growT*(1-m.from));
       m.ringMat.opacity = 0.5 + Math.sin(m.t*18)*0.35; // fast pulse reads as urgent, not just growing
       if(m.t >= m.impactAt){
         m.impacted = true;
         const distToImpact = Math.hypot(camera.position.x-m.x, camera.position.z-m.z);
         if(distToImpact < m.hitRadius && player.alive && !gameWon) damagePlayer(Math.round(m.damage*(1-distToImpact/m.hitRadius*0.3)));
         shakeAmt = Math.max(shakeAmt, 0.25);
-        SFX.explosion();
+        if(m.snd) SFX[m.snd](distToImpact); else SFX.explosion();
         m.fillMat.opacity = 0.9; m.fillMat.color.set(m.impactColor);
       }
     } else {
@@ -27176,9 +27365,10 @@ function animate(){
     // still under the sand, or climbing out of it (see buryForRise): nothing else this enemy does runs yet
     if(b.dormant){
       if(b.riseT === undefined){ b.riseIn -= dt; if(b.riseIn > 0) return; startRise(b); }
-      b.riseT = Math.min(1, b.riseT + dt/RISE_DUR);
+      b.riseT = Math.min(1, b.riseT + dt/(b.riseDur||RISE_DUR));
       const e = 1 - Math.pow(1 - b.riseT, 3);
-      b.mesh.position.y = (b.groundY||0) - RISE_DEPTH*(1-e);
+      b.mesh.position.y = (b.groundY||0) - (b.riseDepth||RISE_DEPTH)*(1-e);
+      if(ud.hydra){ hydraTick(b, dt, b.riseT); if(b.riseT < 1) return; }
       b.mesh.rotation.z = Math.sin(b.riseT*Math.PI*3) * 0.08 * (1-b.riseT);   // a stagger as it claws free
       if(b.riseT < 1) return;
       b.dormant = false; b.mesh.position.y = b.groundY||0; b.mesh.rotation.z = 0;
@@ -27306,7 +27496,7 @@ function animate(){
         const cdx=b.chargeTX-b.mesh.position.x, cdz=b.chargeTZ-b.mesh.position.z;
         const distLeft=Math.hypot(cdx,cdz);
         if(distLeft>0.3) moveActor(b.mesh, cdx, cdz, Math.min(distLeft, b.speed*5*dt), R, b.groundY);
-      } else if(distToPlayer>4){
+      } else if(distToPlayer > (b.skin === 'hydra' && los ? HYDRA_HOLD : 4)){
         // along the walking-distance field rather than straight at the player, so a column or a wall between
         // them is walked round instead of walked into; straight in once there is a clear view up close
         b.moving=1;
@@ -27474,7 +27664,7 @@ function animate(){
       const wantYaw = Math.atan2(tx - b.mesh.position.x, tz - b.mesh.position.z);
       if(b.yawS === undefined) b.yawS = wantYaw;
       let dyaw = wantYaw - b.yawS; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
-      const turn = (R > 0.8 ? 5.0 : 9.0)*dt;
+      const turn = (b.skin === 'hydra' ? 2.2 : R > 0.8 ? 5.0 : 9.0)*dt;
       b.yawS += Math.max(-turn, Math.min(turn, dyaw));
       b.mesh.rotation.set(0, b.yawS, 0);
     }
@@ -27513,21 +27703,22 @@ function animate(){
       }
     }
 
-    // Hydra (Boss II): venom spit at the player's current position. The Hydra had NO unique ability at
-    // all before this — just the shared boss pistol fire everything else has, plus its multi-head visuals
-    // — so it was the one boss whose fight didn't feel different from the others.
+    // Hydra (Boss II): venom. A ring where the player stands, the five heads rear, and the middle one spits a glob that
+    // comes down in the ring as it fills. A second and a half from the ring to the landing, and 13 when it lands: it was a
+    // second and 18, no glob to see, and over half of all the damage the Hydra did. The ring is wide, and all but full
+    // size from the start, so that it shows at the foot of the screen to someone looking straight ahead (at 1.8 m it
+    // lay wholly below it); it is a little wider than the venom reaches.
     if(b.boss && b.skin==='hydra' && player.alive){
-      const hydraEnraged = b.hp <= b.maxHp*0.3;
-      b.venomCd = b.venomCd===undefined ? 3 : b.venomCd - dt;
-      if(b.venomCd <= 0 && distToPlayer < 24){
-        b.venomCd = (5 + Math.random()*1.5) * (hydraEnraged?0.7:1);
-        spawnAoeTelegraph(camera.position.x, camera.position.z,
-          // landing 1.0 s after its ring shows, from 0.75: the Colossus's boulders give a second, and a ring that is
-          // there and gone before a new player has read it teaches nothing
-          {ringColor:0x4a8f2a, fillColor:0x6fbf3a, impactColor:0x8fe050, ringR:1.8, impactAt:1.0, dur:1.55, hitRadius:1.8, damage:18});
-        SFX.boss();
+      const hydraEnraged = b.hp <= b.maxHp*0.3, H = ud.hydra;
+      b.venomCd = b.venomCd===undefined ? 4 : b.venomCd - dt;
+      if(b.venomCd <= 0 && distToPlayer < 28){
+        b.venomCd = (5.5 + Math.random()*1.5) * (hydraEnraged?0.75:1);
+        b.spitAt = {x:camera.position.x, z:camera.position.z}; H.spit = 0;
+        spawnAoeTelegraph(b.spitAt.x, b.spitAt.z, {ringColor:0x7ad63a, fillColor:0x6fbf3a, impactColor:0xb6ff6a, ringR:2.7, from:0.86, impactAt:VENOM_AT, dur:VENOM_AT+0.6, hitRadius:2.1, damage:13, snd:'venomLand'});
+        SFX.hydraSpit();
         setBanner('⚠ Venom!'); setTimeout(()=>{ if(bannerEl && bannerNow()==='⚠ Venom!') setBanner(''); },700);
       }
+      if(b.spitAt && (H.spit < 0 || H.spit >= SPIT_WIND)){ spitVenom(b, b.spitAt, VENOM_AT - SPIT_WIND); b.spitAt = null; }
     }
 
     // ammit (Boss II — Rome follows it now, so not the final boss anymore): periodically calls in a couple of shabti whelps instead of being
@@ -27939,11 +28130,8 @@ function animate(){
     if(ud.legL){ ud.legL.rotation.x = walk*0.5; ud.legR.rotation.x = -walk*0.5; }
     // Legless bosses get idle motion instead of sliding rigidly. Both ride b.gait, so they settle when the
     // boss stops rather than writhing on the spot.
-    if(ud.hydraTrunk){
-      for(const sg of ud.hydraTrunk){
-        sg.mesh.position.y = sg.baseY + Math.sin(t*4 + sg.z*1.6) * 0.05 * (0.35 + 0.65*b.gait);
-      }
-    }
+    if(ud.hydra) hydraTick(b, dt);
+    b.engaged = canEngage;
     // ---- ride the terrain ----
     // Until now getTerrainHeight() was consulted for the PLAYER only — not one bot in the game ever
     // sampled it, so every enemy sat at a flat y=0 forever. On flat ground that is invisible and always
@@ -28013,7 +28201,9 @@ function animate(){
         SFX.enemyShot(distToPlayer);
         if(ud.botMuzzle){ ud.botMuzzle.visible=true; ud.botMuzzle.material.opacity=0.9; }
         b.swing = 0.5; // recoil kick
-        let hitChance = Math.max(0.2, Math.min(0.82, (b.boss?bossGun(b).hit:(0.5+(b.diff-1)*0.2)) - distToPlayer*0.015));
+        // an ordinary shooter's aim is capped up close (SHOT_HIT_CAP) and falls off with distance from there
+        let hitChance = Math.max(0.2, b.boss ? Math.min(0.82, bossGun(b).hit - distToPlayer*0.015)
+                                             : Math.min(SHOT_HIT_CAP, 0.5+(b.diff-1)*0.2) - distToPlayer*0.015);
         // shooting steeply down off a rampart or a roof is a harder shot: since they can see from up there at all
         // (their eyes used to sit inside the floor under them), Xiangyang's wall would otherwise shred a player below
         if(!b.boss && (b.groundY||0) - (playerHeight||0) > 2.5) hitChance *= 0.55;
@@ -28023,7 +28213,7 @@ function animate(){
           // SEEN to miss. The hit itself is still decided here, the moment it is loosed, as before.
           const kind = ENEMY_SHOT[b.skin] || (isJavelin ? 'javelin' : 'energy');
           const col = ENEMY_SHOT_COLOR[kind] || (isJavelin ? 0xd7c49a : 0xff8a3a);
-          const from = _chest.clone(), eye = camera.position.clone();
+          const from = ud.hydra ? hydraMouth(b, ud.hydra.next) : _chest.clone(), eye = camera.position.clone();
           const dir = eye.clone().sub(from); const L = dir.length(); dir.normalize();
           let to;
           if(lands) to = from.clone().addScaledVector(dir, Math.max(0.5, L - 0.9));
@@ -28033,14 +28223,17 @@ function animate(){
           }
           const eta = spawnShot(kind, from, to, col, false);
           if(lands){
-            const dmg = b.boss ? bossGun(b).dmg : rangedDamage(b, isJavelin), at = b.mesh.position.clone(), o = from.clone(), self = b.mesh;
+            const dmg = b.boss ? bossGun(b).dmg : rangedDamage(b, isJavelin), at = b.mesh.position.clone(), o = _chest.clone(), self = b.mesh;   // cover is judged from its chest, not from a mouth six metres up that sees over it
             // decided as it was loosed, but a shot still in the air stops at a wall: a player who got behind
             // cover before it arrived used to be hit through it (tools/qa/aiscan.py)
             queueHit(eta, ()=>{ if(b.alive && shotClear(o, camera.position, self)) damagePlayer(dmg, at); });
           }
         }
         const bg = b.boss ? bossGun(b) : null;
-        b.fireCd = ((bg?bg.every[0]:Math.max(0.55,1.1/b.diff)) + (Math.sin(t*53.1+b.t)*0.5+0.5)*(bg?bg.every[1]-bg.every[0]:1.0)) * (isJavelin?1.6:1);
+        // a basilisk spits a third less often than a griffin screeches, every 2.5 s or so rather than 1.7: from as far
+        // as 30 m, and dodged only by cover, its spit did more of the damage in Rome than everything else together
+        const spit = b.skin === 'basilisk' ? 2.4 : 1.6;
+        b.fireCd = ((bg?bg.every[0]:Math.max(0.55,1.1/b.diff)) + (Math.sin(t*53.1+b.t)*0.5+0.5)*(bg?bg.every[1]-bg.every[0]:1.0)) * (isJavelin?spit:1);
       }
     } else if(b.fireCd <= 0){ b.fireCd = 0.4; }
     // the thrown weapon of an enemy that otherwise fights hand to hand (SKIN_THROW): only out of its reach and in sight

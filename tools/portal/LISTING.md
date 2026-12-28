@@ -64,6 +64,12 @@ v1.5.0 (this upload):
 - China's second leg is new: Lin'an, the Song capital — a canal city of arched bridges, a climbable teahouse
   terrace and a palace courtyard, ending on the Palace Marshal and the fire-rockets on his gatehouse roof. It
   replaces Yamen's chained fleet
+- The Hydra fight is new from the ground up: a great temple half sunk in a marsh at dusk, green fires down the nave,
+  broken columns and fallen drums to take cover behind, and a five-headed serpent that comes up out of the pool, strikes
+  with one head at a time and goes down neck by neck. Its venom is a glob you can see in the air, with a second and a
+  half between the warning ring and the landing
+- Fairer fights: the three bosses of the campaign fire slower and hit softer than they did, the Hydra most of all, and
+  the waves of Greece and Rome hit softer too
 - Enemies standing on raised ground (Xiangyang's wall, any roof or bridge) no longer lean forward toward the
   street; they stand upright and can be hit where they appear to be
 - A speaker button and the M key mute the game from anywhere

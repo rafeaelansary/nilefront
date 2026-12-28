@@ -228,7 +228,7 @@ ACTORS = [
     # so what the audit measures here is that skin's flag combination (colossus face, cracks, goldTrim, bossgun).
     ("makeVoxelBot", "b=>b(0x2b2f4a,'pistol','ages')",      1.85, 0.00, "Sum of Ages (FINAL)"),
     ("makeColossus", "b=>b()",                              3.10, 0.00, "Colossus  (Boss I)"),
-    ("makeHydra",    "b=>b()",                              2.40, 0.00, "Hydra     (Boss II)"),
+    ("makeHydra",    "b=>b()",                              2.20, 0.00, "Hydra     (Boss II)"),
     ("makeChampion", "b=>b()",                              2.30, 0.00, "Champion  (Boss III)"),
     ("makeIfritKing","b=>b()",                              2.00, 0.00, "IfritKing (Boss IV)"),
     ("makeMummy",    "b=>b()",                              1.00, 0.00, "Mummy"),

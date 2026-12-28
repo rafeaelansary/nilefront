@@ -60,7 +60,7 @@ Touch: left thumb move · drag the right side to look · FIRE · JUMP · SCOPE �
 | Every popup can be closed | pause (RESUME), settings (DONE), booth (CLOSE) |
 | No external analytics, no registration, no outside links or ads | none in the game |
 | No developer console or cheats in the release | off whenever a portal SDK is present |
-| index.html at the archive root, Latin file names, under the size limits | 3 files, under 2.5 MB unzipped |
+| index.html at the archive root, Latin file names, under the size limits | 3 files, about 2.6 MB unzipped |
 | No realistic violence or gore | blocky enemies break into cubes; no blood |
 | Original name, art and music | all made for the game; fonts are OFL-licensed |
 
