@@ -12,7 +12,7 @@ window.__human = function(dt){
   const all = live.length ? live : bots.filter(b => b.alive && !b.dormant);
   if(!all.length){ keys['KeyW'] = false; return; }
   all.sort((p,q) => p.mesh.position.distanceTo(camera.position) - q.mesh.position.distanceTo(camera.position));
-  const aimY = b => (b.groundY||0) + (inNileArea ? 0.45 : b.boss ? 1.8 : b.skin === 'scarab' ? 0.2 : b.skin === 'scorpion' ? 0.45 : 1.05)*(b.scale||1);
+  const aimY = b => (b.groundY||0) + (inNileArea ? 0.45 : b.boss ? 1.8 : b.skin === 'scarab' ? 0.2 : b.skin === 'scorpion' ? 0.45 : b.skin === 'tiger' ? 0.55 : 1.05)*(b.scale||1);
   let b = null, aimAt = null;
   for(const c of all){
     for(const hy of [aimY(c), (c.groundY||0) + 1.55*(c.scale||1)]){

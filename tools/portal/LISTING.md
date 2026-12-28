@@ -68,6 +68,15 @@ v1.5.0 (this upload):
   broken columns and fallen drums to take cover behind, and a five-headed serpent that comes up out of the pool, strikes
   with one head at a time and goes down neck by neck. Its venom is a glob you can see in the air, with a second and a
   half between the warning ring and the landing
+- The first and third bosses are new models. The Sandstone Colossus is a broken pharaoh in dark stone and a gold mask,
+  held together by the light in its gaps: it pulls itself up off the tomb floor, opens wider the more it is hurt and
+  comes to pieces at the end. The Colosseum Champion is a beast-fighter in a full-face bronze helmet and a lion's skin
+- The first boss has his own tomb: painted walls, lotus columns and seated kings in the stone he is made of, a ceiling
+  of gold stars, and a winged sun over the pedestal he stepped down from
+- Rome has a brighter sky, pale at the horizon, with white clouds
+- Rome's arena has four open gates now, so it is no longer a safe place to stand, and enemies everywhere come up to
+  a hiding place instead of losing the player
+- Health comes back a little slower: after 3 seconds, not 2.5
 - Fairer fights: the three bosses of the campaign fire slower and hit softer than they did, each harder than the last, and
   the waves of Greece and Rome hit softer too
 - Enemies standing on raised ground (Xiangyang's wall, any roof or bridge) no longer lean forward toward the
