@@ -26553,14 +26553,15 @@ function rangedDamage(b, javelin){ return Math.min(javelin ? JAVELIN_CAP : SHOT_
 // to 80% of them landing, 11 a hit, past every cap the waves were given above. A hit is decided as the shot is
 // loosed, so nothing but cover dodges it, and simulated players who stood and shot were dead in 6 to 19 seconds at
 // the first three bosses, 17 times out of 18, most with the boss still above half. The Sandstone Colossus is the
-// first boss of the game, a minute and a half in. So the campaign's three bosses fire about once a second (the Hydra slower still) and hit soft, and what they mostly hurt you with
+// first boss of the game, a minute and a half in. So the campaign's three bosses fire every second or two and hit softer, and what they mostly hurt you with
 // is their own attacks (quake and boulder, venom, charge and tigers), which can be seen coming and got out of the
 // way of. The trips' bosses, and the Ifrit King, keep the old gun.
 //   every: seconds between shots [least, most]; hit: chance a shot lands point-blank (less with distance); dmg: a hit
+// 5, 8 and 9 a hit are the author's own numbers: each boss hits harder than the last (all three were at 5).
 const BOSS_GUN = {
   colossus: {every:[1.0, 1.5],  hit:0.62, dmg:5},
-  hydra:    {every:[1.4, 2.1],  hit:0.60, dmg:6},   // slower than the Colossus: "we need the Hydra to be easier" (every 0.9-1.4 s before); 6, from 5: then "slightly more damage"
-  champion: {every:[0.8, 1.25], hit:0.68, dmg:5},
+  hydra:    {every:[1.4, 2.1],  hit:0.60, dmg:8},   // slower than the Colossus: "we need the Hydra to be easier" (every 0.9-1.4 s before)
+  champion: {every:[1.4, 2.1], hit:0.68, dmg:9},   // every 0.8-1.25 s at 5 a hit; at 9 that beat 5 of 6 simulated players who stood and shot, and at this rate none of 6
 };
 const BOSS_GUN_OLD = {every:[0.28, 0.68], hit:0.8, dmg:11};
 const bossGun = b => BOSS_GUN[b.skin] || BOSS_GUN_OLD;

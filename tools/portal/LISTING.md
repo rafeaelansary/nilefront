@@ -68,7 +68,7 @@ v1.5.0 (this upload):
   broken columns and fallen drums to take cover behind, and a five-headed serpent that comes up out of the pool, strikes
   with one head at a time and goes down neck by neck. Its venom is a glob you can see in the air, with a second and a
   half between the warning ring and the landing
-- Fairer fights: the three bosses of the campaign fire slower and hit softer than they did, the Hydra most of all, and
+- Fairer fights: the three bosses of the campaign fire slower and hit softer than they did, each harder than the last, and
   the waves of Greece and Rome hit softer too
 - Enemies standing on raised ground (Xiangyang's wall, any roof or bridge) no longer lean forward toward the
   street; they stand upright and can be hit where they appear to be
