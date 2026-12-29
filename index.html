@@ -5726,85 +5726,98 @@ var oilJars = [];   // Giza's explosive jars (see blowJar); filled by the builde
   // straight behind it through the gate. That pairing is the single most recognisable view in Egypt and
   // it's what you now open the game looking at. ----
   function greatSphinx(x,z){
-    // Scale over the old (far too small) 2.2-wide prop. Held at 1.9 rather than pushed higher: the whole
-    // compound is only 60x60, and at 2.6 the outstretched paws reached most of the way back to the spawn
-    // point and the statue stopped reading as a landmark you approach.
-    const S=1.9;
-    // plain noise, NOT pattern:'plate' — the plate pattern draws panel seams that made the body and paws
-    // read as a stack of wooden crates rather than one mass carved out of the bedrock
-    const bodyMat  = voxMat(0xbf9a62,{noise:15});
-    const faceMat  = voxMat(0xcaa771,{noise:12});
-    const nemesMat = voxMat(0x2f5f8a,{noise:14,pattern:'plate'});   // painted blue-and-gold headcloth
-    const mB=(w,h,d,mat,px,py,pz)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(px,py,pz); m.castShadow=true; m.receiveShadow=true; scene.add(m); return m; };
-    // bedrock enclosure the statue is carved down into, so it sits in a hollow rather than on the sand
-    mB(9.5*S/2.6, 0.5, 13*S/2.6, voxMat(0xa88f5e,{noise:18,pattern:'plate'}), x, 0.25, z);
-    // Recumbent body. Read from head-on this whole mass hides behind the chest, so the silhouette has to be
-    // carried by the parts that project forward — the flanks step outward as they come toward the viewer and
-    // the paws run a long way out in front, which is what makes it a crouching lion rather than a bust.
-    mB(2.6*S,1.25*S,4.4*S, bodyMat, x, 0.62*S+0.4, z-0.4*S);
-    mB(2.9*S,0.95*S,1.6*S, bodyMat, x, 0.42*S+0.4, z-2.2*S);       // rear haunch, widest point
-    mB(0.5*S,0.4*S,1.5*S, bodyMat, x+1.3*S, 0.3*S+0.4, z-2.6*S);   // tail curling along the right flank
-    // outstretched forepaws — long, and set wide enough apart that the gap between them is a walkable
-    // corridor leading to the stele, the way the real enclosure reads
-    [-1,1].forEach(side=>{
-      mB(0.7*S,0.62*S,3.4*S, bodyMat, x+side*0.85*S, 0.31*S+0.4, z+2.6*S);
-      mB(0.8*S,0.34*S,0.7*S, bodyMat, x+side*0.85*S, 0.17*S+0.4, z+4.5*S); // paw knuckle
-      // toes, so the paw ends in something articulated instead of a blunt box
-      [-0.22,0,0.22].forEach(t=>{ mB(0.2*S,0.2*S,0.34*S, bodyMat, x+side*0.85*S+t*S, 0.1*S+0.4, z+4.8*S); });
+    // Everything stays inside the footprint the first one had (the colliders at the end): the spawn at (-4.25,-19.5)
+    // stands right beside it, and the corridor between the paws is part of the fight.
+    // Sand all through, in three tones, with what is left of the paint: turquoise and gold in the stripes of the
+    // headcloth, a few beads at the throat. It wore a flat blue block on its head, the loudest thing on the map.
+    const h = (i,k) => Math.abs((Math.sin(i*12.9898 + k*78.233)*43758.5453) % 1);
+    const rgb = (a,k) => 'rgb(' + a.map(v => Math.max(0, Math.min(255, v*k))|0).join(',') + ')';
+    // 64 texels to the 3 metres, laid on by where each face stands and not by the box it belongs to (see sB), so that a
+    // seam of the rock runs on from one block into the next, right round the animal
+    const tex = paint => { const c = _mkCanvas(64), g = c.getContext('2d'); paint((u,v,w,d,f) => { g.fillStyle = f; g.fillRect(u,v,w,d); }); return new THREE.MeshLambertMaterial({map:_finish(c)}); };
+    const grain = (px, base, amp, seed) => { for(let v=0;v<64;v+=4) for(let u=0;u<64;u+=4) px(u,v,4,4,rgb(base, 1-amp/2+h(u+seed,v+3)*amp)); };
+    const rock = (base, seed) => tex(px => {                                // the bedrock it was cut from: hard and soft beds, the soft ones worn back
+      grain(px, base, 0.10, seed);
+      [[0,9,1.05],[9,6,0.93],[15,12,1.02],[27,5,0.90],[32,13,1.06],[45,7,0.94],[52,12,1.00]].forEach(([v,d,k],i) => {
+        px(0,v,64,d, k > 1 ? 'rgba(255,240,206,'+(k-1)*2.4+')' : 'rgba(104,72,40,'+(1-k)*1.9+')');
+        for(let u=0;u<64;u+=4) if(h(u+seed,i+40) > 0.22) px(u, v+(h(u,i+seed) > 0.7 ? 1 : 0), 4,1, 'rgba(96,64,36,0.42)'); });
+      for(let i=0;i<16;i++) px(h(i,seed)*60|0, h(i,seed+1)*62|0, 2+(h(i,5)*3|0), 1, h(i,6) > 0.5 ? 'rgba(255,246,222,0.40)' : 'rgba(96,64,36,0.30)');
     });
-    // chest rising between the paws, then neck and head
-    mB(1.7*S,1.5*S,1.3*S, bodyMat, x, 1.35*S+0.4, z+1.5*S);
-    mB(0.8*S,0.85*S,0.75*S, bodyMat, x, 2.25*S+0.4, z+1.65*S);
-    const head = mB(0.95*S,0.95*S,0.9*S, faceMat, x, 2.95*S+0.4, z+1.8*S);
-    // nemes headcloth: crown slab + the two lappets falling either side of the face onto the chest. The
-    // lappets are what give the head its distinctive flared trapezoid outline at a distance.
-    mB(1.3*S,0.38*S,1.2*S, nemesMat, x, 3.58*S+0.4, z+1.75*S);
-    [-1,1].forEach(side=>{ mB(0.3*S,1.25*S,0.85*S, nemesMat, x+side*0.62*S, 2.8*S+0.4, z+1.85*S); });
-    // banded gold trim across the brow, the way the nemes is always painted
-    // sunk to sit clear of the head's own top face — at 3.36*S its top landed within 0.03 of it
-    mB(1.32*S,0.16*S,1.22*S, goldMat, x, 3.22*S+0.4, z+1.75*S);
-    // uraeus (rearing cobra) on the brow — the one gold glint at eye level
-    const ur=new THREE.Mesh(new THREE.BoxGeometry(0.2*S,0.34*S,0.2*S), goldMat); ur.position.set(x,3.55*S+0.4,z+2.26*S); scene.add(ur);
-    // ---- THE FACE. It used to be two flat dark squares stuck on a blank box, which is why it read as a
-    // blob: there was no nose at all, so there was nothing for a BROKEN nose to be. The missing nose is
-    // the Sphinx's single most recognisable feature, and it is not a smooth absence — the bridge still
-    // stands down from the brow and then stops at a chiselled scar with a ragged edge where the rest came
-    // away. Everything here is built off the head's own front plane (FZ) and its centre height (FY), and
-    // every piece straddles or stands proud of that plane by its own amount so none of them share a face.
-    const FZ = 1.8*S + 0.45*S, FY = 2.95*S + 0.4;
-    const shadeMat = voxMat(0x8a6c42,{noise:10});   // stone lying in its own shadow
-    const breakMat = voxMat(0x5e482c,{noise:8});    // the depth of the break itself
-    const fB=(w,h,d,mat,fx,fy,fz)=>mB(w,h,d,mat, x+fx, FY+fy, z+fz);
-    // brow and cheekbones: the planes that give the light something to break across
-    fB(0.88*S,0.130*S,0.124*S, faceMat, 0,        0.270*S, FZ+0.016*S);
-    [-1,1].forEach(sd=> fB(0.21*S,0.340*S,0.090*S, faceMat, sd*0.33*S, -0.080*S, FZ-0.012*S));
-    // eye sockets, with the eyes set down into them rather than painted on the surface
-    [-1,1].forEach(sd=>{
-      fB(0.27*S,0.210*S,0.052*S, shadeMat, sd*0.25*S, 0.110*S, FZ+0.032*S);
-      fB(0.17*S,0.130*S,0.048*S, voxMat(0x2a2118,{noise:6}), sd*0.25*S, 0.100*S, FZ+0.062*S);
-    });
-    // the nose: bridge surviving from the brow down to about halfway, then the break
-    fB(0.170*S,0.200*S,0.140*S, faceMat, 0,  0.060*S, FZ+0.050*S);
-    fB(0.130*S,0.070*S,0.116*S, faceMat, 0, -0.050*S, FZ+0.030*S);
-    fB(0.300*S,0.260*S,0.046*S, breakMat, 0, -0.150*S, FZ+0.006*S);   // the scar face
-    fB(0.100*S,0.090*S,0.030*S, shadeMat, -0.09*S, -0.070*S, FZ+0.020*S);  // ragged edges of the break
-    fB(0.080*S,0.070*S,0.026*S, shadeMat,  0.10*S, -0.105*S, FZ+0.024*S);
-    fB(0.120*S,0.060*S,0.040*S, shadeMat,  0.02*S, -0.240*S, FZ+0.018*S);
-    // mouth and chin
-    fB(0.400*S,0.075*S,0.066*S, faceMat,  0, -0.320*S, FZ+0.008*S);
-    fB(0.330*S,0.048*S,0.050*S, breakMat, 0, -0.372*S, FZ+0.026*S);
-    fB(0.360*S,0.070*S,0.056*S, faceMat,  0, -0.425*S, FZ+0.002*S);
-    fB(0.440*S,0.130*S,0.080*S, faceMat,  0, -0.460*S, FZ-0.022*S);
-    // the broken-off ceremonial beard, hanging from the chin onto the chest
-    mB(0.34*S,0.44*S,0.22*S, voxMat(0xb08d58,{noise:12}), x, 2.42*S+0.4, z+2.2*S);
+    const STONE = rock([206,176,130], 1), DEEP = rock([176,144,102], 9);
+    const MASON = tex(px => { px(0,0,64,64,rgb([146,114,78],1));           // the casing blocks its feet were patched with
+      for(let r=0;r<8;r++) for(let k=-1;k<4;k++){ const u = k*16+(r%2)*8, t = 0.94+h((k+4)%4+r*5,2)*0.12; px(u,r*8,15,7,rgb([214,186,142],t)); px(u,r*8,15,1,'rgba(255,246,222,0.45)'); if(h(k+r*3,8) > 0.72) px(u+3+h(k,r)*7,r*8+3,3,2,'rgba(110,78,46,0.35)'); } });
+    const SKIN = tex(px => { grain(px, [218,188,144], 0.05, 5); for(let i=0;i<10;i++) px(h(i,3)*60|0,h(i,4)*62|0,2,1,'rgba(120,84,52,0.22)'); });
+    // pleats: broad bands of sand and gold with a thin turquoise line, the colour gone where the wind gets at it
+    const CLOTH = tex(px => { for(let v=0;v<64;v+=8){ for(let u=0;u<64;u+=4) px(u,v,4,8,rgb([216,176,110],0.96+h(u,v+7)*0.09)); px(0,v,64,1,'rgba(255,238,196,0.55)'); px(0,v+5,64,2,rgb([54,118,122],1)); px(0,v+7,64,1,'rgba(84,56,34,0.50)'); }
+      for(let i=0;i<30;i++){ const v = (h(i,11)*8|0)*8+5; px(h(i,12)*62|0,v,2+(h(i,13)*4|0),1+(h(i,14)*3|0),rgb([200,170,126],0.95+h(i,15)*0.1)); } });
+    const BEADS = tex(px => { for(let v=0;v<64;v+=16){ [[0,[54,122,126]],[5,[208,170,104]],[7,[166,92,68]],[10,[208,170,104]],[11,[206,176,130]]].forEach(([o,c],i) => { const d = [5,2,3,1,5][i]; for(let u=0;u<64;u+=4){ px(u,v+o,4,d,rgb(c,0.94+h(u,v+o)*0.12)); if(d === 5) px(u+3,v+o,1,d,'rgba(60,40,28,0.45)'); } }); } });
+    const FLAT = ['#cfa35c','#a3825c','#8d6f50','#5e4632','#33322f','#e8d8b4','#2f6468','#a8503a'], PAINT = tex(px => FLAT.forEach((f,i) => px(i*8,0,8,64,f)));   // the plain colours, all on one material: a draw each otherwise
+    const [GOLD,SHADE,BREAK,LINE,INK,EYE,KOHL,RED] = FLAT.map((f,i) => ({paint:i}));
+
+    // a box by its edges, from its own ground line: x0..x1, y0..y1, z0..z1 (+z is the way it faces)
+    const sB = (mat, x0,x1, y0,y1, z0,z1) => {
+      const g = new THREE.BoxGeometry(x1-x0, y1-y0, z1-z0), uv = g.attributes.uv, p = g.attributes.position, cx = (x0+x1)/2, cy = (y0+y1)/2, cz = (z0+z1)/2;
+      if(uv && uv.setXY && p && p.getX) for(let i=0;i<24;i++){ const f = i>>2, X = p.getX(i)+cx, Y = p.getY(i)+cy, Z = p.getZ(i)+cz; if(mat.paint !== undefined) uv.setXY(i, (mat.paint+0.5)/8, 0.5); else if(f === 2 || f === 3) uv.setXY(i, Z/3, X/3); else uv.setXY(i, (f < 2 ? Z : X)/3, Y/3); }   // on top the beds run the length of it: across, they made planks of the paws
+      g.type = 'BufferGeometry';                                            // already mapped: see tileFor()
+      const m = new THREE.Mesh(g, mat.paint === undefined ? mat : PAINT); m.position.set(x+cx, cy, z+cz); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+    };
+    const both = (mat, x0,x1, y0,y1, z0,z1) => { sB(mat, x0,x1,y0,y1,z0,z1); sB(mat, -x1,-x0,y0,y1,z0,z1); };
+
+    // ---- the hollow it was cut down into ----
+    sB(DEEP, -3.47,3.47, 0,0.5, -4.75,4.75);
+
+    // ---- the body: beds of rock, no two worn back the same, narrowing to the spine ----
+    sB(MASON, -2.50,2.50, 0.45,1.06, -5.02,3.30);
+    [[1.06,1.46,2.38,-4.94,3.22],[1.46,1.78,2.47,-5.00,3.28],[1.78,2.14,2.30,-4.88,3.16],[2.14,2.44,2.36,-4.82,3.20],[2.44,2.74,2.02,-4.66,3.04],[2.74,2.98,1.46,-4.40,2.86],[2.98,3.14,0.72,-3.90,2.60]]
+      .forEach(([y0,y1,w,a,b]) => sB(STONE, -w,w, y0,y1, a,b));
+    // the haunches, folded up either side, and the hind feet out in front of them
+    [[0.44,1.04,1.30,2.84,-5.70,-2.30],[1.04,1.52,1.34,2.76,-5.62,-2.42],[1.52,1.98,1.30,2.82,-5.52,-2.66],[1.98,2.36,1.26,2.66,-5.34,-2.94],[2.36,2.66,1.20,2.42,-5.12,-3.26],[2.66,2.88,1.10,2.04,-4.86,-3.58]]
+      .forEach(([y0,y1,a,b,c,d],i) => both(i ? STONE : MASON, a,b, y0,y1, c,d));
+    both(MASON, 2.06,2.80, 0.43,0.88, -2.34,-0.72); both(STONE, 2.10,2.74, 0.88,1.02, -2.44,-1.02); [0,1,2].forEach(i => both(STONE, 2.09+i*0.24,2.29+i*0.24, 0.42,0.74, -0.76,-0.52));
+    // the tail, round the right flank and up over the haunch
+    sB(DEEP, 0.50,2.60, 0.41,0.80, -5.86,-5.60); sB(DEEP, 2.56,2.94, 0.40,0.82, -5.84,-4.20); sB(DEEP, 2.62,2.92, 0.80,1.30, -4.62,-4.24); sB(DEEP, 2.64,2.93, 1.24,1.56, -4.50,-3.50); sB(DEEP, 2.58,2.95, 1.14,1.68, -3.56,-3.02);
+
+    // ---- shoulders and forelegs: a long way out in front, which is what makes it a lion lying down and not a bust ----
+    [[0.46,1.10,2.52,1.30,3.62],[1.10,1.62,2.44,1.34,3.54],[1.62,2.10,2.50,1.40,3.46],[2.10,2.56,2.28,1.46,3.34],[2.56,2.96,1.98,1.56,3.22]].forEach(([y0,y1,w,a,b],i) => both(i ? STONE : MASON, 0.90,w, y0,y1, a,b));
+    both(MASON, 0.90,2.33, 0.40,0.94, 1.70,8.10); both(STONE, 0.96,2.27, 0.94,1.34, 1.80,8.02); both(STONE, 1.04,2.19, 1.34,1.58, 1.90,7.40); both(STONE, 1.20,2.03, 1.58,1.72, 2.00,6.30);
+    both(MASON, 0.87,2.37, 0.38,0.90, 7.86,8.96); both(STONE, 0.92,2.32, 0.90,1.26, 7.70,8.80); both(STONE, 1.02,2.22, 1.26,1.44, 7.60,8.50);
+    [0,1,2,3].forEach(i => { const a = 0.885+i*0.372; both(STONE, a,a+0.324, 0.37,0.80, 8.90,9.30); both(STONE, a+0.03,a+0.294, 0.80,0.98, 8.72,9.14); both(SHADE, a+0.10,a+0.224, 0.36,0.52, 9.28,9.40); });   // toes, a knuckle on each, and the claws
+
+    // ---- the chest between them, and the throat ----
+    [[0.47,1.42,1.60,1.66,3.80],[1.42,2.02,1.66,1.60,3.98],[2.02,2.52,1.58,1.64,3.90],[2.52,3.06,1.66,1.58,4.04],[3.06,3.50,1.54,1.62,3.94],[3.50,3.92,1.42,1.70,3.84],[3.92,4.28,1.18,1.80,3.66]].forEach(([y0,y1,w,a,b]) => sB(STONE, -w,w, y0,y1, a,b));
+    sB(STONE, -0.80,0.80, 4.20,5.10, 2.00,3.60);
+    sB(BEADS, -1.08,1.08, 3.52,3.90, 3.70,3.99); sB(BEADS, -0.74,0.74, 3.20,3.52, 3.76,4.05); sB(GOLD, -0.78,0.78, 3.14,3.20, 3.78,4.07);   // what is left of a painted collar
+
+    // ---- the head ----
+    const F = 4.10;                                                         // the front plane of the face
+    sB(SKIN, -0.84,0.84, 5.38,6.92, 2.40,F); sB(SKIN, -0.70,0.70, 4.96,5.38, 2.50,F-0.05); sB(SKIN, -0.36,0.36, 4.86,5.13, 3.30,F+0.07);           // skull, jaw, chin
+    both(SKIN, 0.36,0.80, 5.46,5.98, 3.60,F+0.07); both(SKIN, 0.42,0.72, 5.60,5.92, 3.70,F+0.11);                                                    // cheeks
+    both(SKIN, 0.10,0.80, 6.47,6.66, 3.70,F+0.10); both(KOHL, 0.20,0.66, 6.55,6.62, 3.80,F+0.13); both(KOHL, 0.62,0.79, 6.51,6.58, 3.80,F+0.125);                                                    // the brow, still painted
+    both(SHADE, 0.15,0.74, 6.02,6.48, 3.80,F+0.02); both(EYE, 0.20,0.68, 6.10,6.39, 3.80,F+0.05); both(INK, 0.33,0.55, 6.13,6.385, 3.80,F+0.07);       // sockets, and the eyes set down in them
+    both(SKIN, 0.16,0.72, 6.38,6.44, 3.80,F+0.09); both(KOHL, 0.18,0.80, 6.05,6.10, 3.80,F+0.075); both(KOHL, 0.78,0.855, 6.08,6.20, 3.60,F-0.02);   // lids, and the line drawn round and back
+    // the nose is the most famous thing it has not got: the bridge still comes down from the brow, then stops at a chiselled scar
+    sB(SKIN, -0.13,0.13, 6.10,6.54, 3.80,F+0.17); sB(SKIN, -0.115,0.115, 5.94,6.10, 3.80,F+0.12);
+    sB(BREAK, -0.20,0.20, 5.62,5.94, 3.80,F+0.035); sB(SHADE, -0.24,-0.11, 5.64,5.76, 3.80,F+0.065); sB(SHADE, 0.08,0.22, 5.71,5.80, 3.80,F+0.055); sB(SHADE, -0.07,0.08, 5.84,5.95, 3.80,F+0.075); sB(SHADE, -0.10,0.14, 5.56,5.64, 3.80,F+0.05);
+    sB(SKIN, -0.36,0.36, 5.38,5.48, 3.80,F+0.115); sB(LINE, -0.40,0.40, 5.32,5.38, 3.80,F+0.045); sB(SKIN, -0.29,0.29, 5.21,5.32, 3.80,F+0.105); both(LINE, 0.36,0.43, 5.37,5.43, 3.80,F+0.078);   // the mouth, turned up a little at the corners
+    both(SKIN, 0.86,1.06, 5.90,6.42, 3.36,3.66); both(SHADE, 0.92,1.01, 6.02,6.32, 3.40,3.685);                                                      // ears, in front of the cloth
+
+    // ---- the headcloth: a band at the brow, a low crown, and the sides stepping out to the shoulders ----
+    sB(GOLD, -0.95,0.95, 6.70,6.93, 2.26,F+0.09); sB(CLOTH, -1.02,1.02, 6.93,7.30, 2.14,F+0.03); sB(CLOTH, -0.90,0.90, 7.30,7.58, 2.24,F-0.10); sB(CLOTH, -0.64,0.64, 7.58,7.76, 2.44,F-0.34);
+    [[6.42,6.86,1.20,3.34],[5.94,6.42,1.40,3.30],[5.44,5.94,1.58,3.26],[4.94,5.44,1.74,3.22],[4.56,4.94,1.66,3.18]].forEach(([y0,y1,w,f],i) => both(CLOTH, 0.76,w, y0,y1, 2.18+i*0.013,f));
+    both(CLOTH, 0.62,1.22, 4.36,5.02, 3.00,3.80); both(CLOTH, 0.64,1.20, 3.60,4.36, 3.40,3.93); both(GOLD, 0.61,1.23, 3.50,3.60, 3.40,3.97);         // the two ends, down on to the chest
+    sB(CLOTH, -1.30,1.30, 4.70,6.90, 1.92,2.42); sB(CLOTH, -0.94,0.94, 4.10,4.70, 1.72,2.36); sB(CLOTH, -0.34,0.34, 2.96,4.10, 1.36,1.76); sB(GOLD, -0.37,0.37, 3.60,3.70, 1.33,1.72);   // and the back, gathered into its tail
+    // the cobra on its brow
+    sB(GOLD, -0.10,0.10, 6.92,7.26, F,F+0.24); sB(GOLD, -0.19,0.19, 7.12,7.46, F+0.02,F+0.17); sB(KOHL, -0.11,0.11, 7.18,7.40, F+0.10,F+0.20); sB(GOLD, -0.09,0.09, 7.42,7.60, F+0.04,F+0.34); both(RED, 0.05,0.105, 7.49,7.55, F+0.20,F+0.29);
+    // the stump of the beard: the rest of it is in London
+    sB(STONE, -0.20,0.20, 4.50,4.92, 3.62,F+0.02); sB(STONE, -0.16,0.09, 4.30,4.50, 3.64,F-0.02); sB(BREAK, -0.13,0.06, 4.24,4.31, 3.68,F-0.06);
+
     // No dream stele between the paws. It was a plain red slab with a gold cap standing dead on the spawn
     // sightline: from the avenue it sat right under the crosshair, its cap burned out to white, and it read
     // as a glitch in front of the Sphinx rather than as a monument. The corridor between the paws is open.
-    // colliders: body mass + chest, then each paw separately so the corridor between them stays walkable
-    addBox(x,z-0.4*S,2.7*S,4.6*S); addBox(x,z-2.2*S,3.0*S,1.7*S); addBox(x,z+1.5*S,1.8*S,1.4*S);
-    // each paw's collider runs out to the toes (z+4.97*S): it stopped at z+4.4*S, so the knuckle and toes
-    // — the last metre of every paw — could be walked straight through
-    [-1,1].forEach(side=>{ addBox(x+side*0.85*S, z+2.9*S, 0.8*S, 4.2*S); });
+    // colliders: body and chest, haunches, then each paw separately so the corridor between them stays walkable
+    addBox(x,z-0.76,5.13,8.74); addBox(x,z-4.18,5.7,3.23); addBox(x,z+2.85,3.42,2.66);
+    // each paw's collider runs out to the toes: it stopped short once, and the last metre of every paw could be walked through
+    [-1,1].forEach(side => { addBox(x+side*1.615, z+5.51, 1.52, 7.98); });
   }
   greatSphinx(0,-17);
 
@@ -5824,7 +5837,7 @@ var oilJars = [];   // Giza's explosive jars (see blowJar); filled by the builde
     // deep recessed doorway facing the avenue, flanked by square granite piers
     block(2.0,3.0,0.4,0x241c10,x,1.5,z+d/2+0.05,{noise:8});
     [-1.6,1.6].forEach(o=>{ const pier=new THREE.Mesh(new THREE.BoxGeometry(0.9,4.2,0.9), graniteMat); pier.position.set(x+o,2.1,z+d/2+0.5); scene.add(pier); addBox(x+o,z+d/2+0.5,0.9,0.9); });
-    // roof-line cavetto with a painted blue band — the accent colour the Sphinx's nemes also uses
+    // roof-line cavetto with a painted blue band
     const band=new THREE.Mesh(new THREE.BoxGeometry(w+0.75,0.28,d+0.75), voxMat(0x2f5f8a,{noise:12})); band.position.set(x,5.5,z); scene.add(band);
   }
   valleyTemple(14,-11);   // was (12,-9): its 9x7 footprint swallowed the shared wave spawn at (16,-6)
@@ -13957,45 +13970,46 @@ function coatBoxer(mat, rows, size){
 const rigJoint = (parent, x,y,z) => { const n = new THREE.Group(); n.position.set(x,y,z); parent.add(n); return n; };
 
 // ===== BOSS I — THE SANDSTONE COLOSSUS. A pharaoh's statue, broken, and holding itself together: every block of it hangs
-// a little clear of the next, with the light that woke it burning in the gaps. Dark blue granite and lapis under a
-// golden death mask, against the pale painted walls of his own tomb (buildTomb); he was the colour of the room before, all of him, and
-// the room was all you saw. Squat and heavy too, so that from close by the face is under the health bar and not behind it.
+// a little clear of the next, with the light that woke it burning in the gaps. Pale carved sandstone and white linen, dark
+// in the joints, and the colour kept for where you should look: gold and turquoise at the head and collar, carnelian in
+// the beads. He is the palest thing in his tomb (buildTomb), which is built of a deeper sand on purpose: when the two
+// were one colour the room was all you saw, and the blue granite he wore after that turned everything blue. Squat and heavy too, so that from close by the face is under the health bar and not behind it.
 // It is built out of loose parts (colossusTick): they drift, open wider the more it is hurt, jump when it stamps, fly
 // together off the floor when it wakes and drop back onto it at the end. Keeps the rig the AI loop drives: legL/legR,
 // armR/armL, botMuzzle, bodyMeshes, marker. Built facing +Z. =====
 var _colossusCoat;   // var, like _voxTexCache
 function colossusCoat(){
   if(_colossusCoat) return _colossusCoat;
-  const h = coatHash, rgb = coatRgb, GOLD = [240,186,72], LAPIS = [34,66,168];
-  const stone = (base, lo) => px => {                                     // granite: big rough blocks of tone, pale flecks, a chipped lower edge
-    for(let v=0;v<32;v+=4) for(let u=0;u<32;u+=4) px(u,v,4,4,rgb(base,0.88+h(u+1,v+3)*0.22));
-    for(let i=0;i<26;i++) px(h(i,1)*31|0,h(i,2)*31|0,h(i,3)>0.6?2:1,1,h(i,4)>0.45?'rgba(196,216,255,0.30)':'rgba(8,10,28,0.34)');
-    px(0,0,32,1,'rgba(214,228,255,0.34)'); px(0,31,32,1,rgb(lo,1)); px(0,30,32,1,'rgba(8,10,28,0.25)');
+  const h = coatHash, rgb = coatRgb, GOLD = [220,170,94], TEAL = [44,144,152], DEEP = [28,84,102], RED = [178,78,56], CUT = [112,84,62];
+  const stone = (base, lo) => px => {                                     // sandstone: big rough blocks of tone, pale grains, a worn lower edge
+    for(let v=0;v<32;v+=4) for(let u=0;u<32;u+=4) px(u,v,4,4,rgb(base,0.93+h(u+1,v+3)*0.13));
+    for(let i=0;i<26;i++) px(h(i,1)*31|0,h(i,2)*31|0,h(i,3)>0.6?2:1,1,h(i,4)>0.45?'rgba(255,248,226,0.42)':'rgba(112,76,44,0.26)');
+    px(0,0,32,1,'rgba(255,250,232,0.50)'); px(0,31,32,1,rgb(lo,1)); px(0,30,32,1,'rgba(112,76,44,0.28)');
   };
   const beads = (px, v, col) => { for(let u=0;u<32;u+=4){ px(u,v,4,6,rgb(col,0.62)); px(u,v,3,5,rgb(col,0.92+h(u,v)*0.2)); px(u,v,1,1,'rgba(255,255,255,0.45)'); } };
   return _colossusCoat = paintCoat([
-    stone([54,74,122],[24,32,58]), stone([88,112,164],[40,52,86]),       // 0 stone, 1 where it is worn pale
-    px => { stone([54,74,122],[24,32,58])(px);                            // 2 stone with its inscription still gilded
+    stone([212,190,156],[138,108,80]), stone([228,212,184],[162,134,102]),   // 0 stone, 1 where it is worn pale
+    px => { stone([212,190,156],[138,108,80])(px);                        // 2 stone with its inscription cut into it, a sign here and there still inlaid
       [3,17].forEach((u,c) => { px(u,0,1,32,rgb(GOLD,0.8)); px(u+11,0,1,32,rgb(GOLD,0.8));
-        for(let v=2,i=0;v<30;v+=7,i++){ const k = (h(c+2,i)*4)|0, g = rgb(GOLD,1.05), X = u+3;
+        for(let v=2,i=0;v<30;v+=7,i++){ const k = (h(c+2,i)*4)|0, g = rgb((i+c*2)%4 === 1 ? TEAL : CUT,1), X = u+3;
           if(k === 0){ px(X,v+1,6,1,g); px(X,v+4,6,1,g); px(X+2,v+2,2,2,g); }
           else if(k === 1){ px(X+2,v,2,5,g); px(X,v+2,6,1,g); }
           else if(k === 2){ for(let j=0;j<6;j+=2){ px(X+j,v+1,1,1,g); px(X+j+1,v+2,1,1,g); px(X+j,v+4,1,1,g); } }
           else { px(X,v,4,1,g); px(X,v,1,5,g); px(X+3,v+2,2,3,g); } } }); },
-    px => { for(let v=0;v<32;v+=8){ px(0,v,32,4,rgb(LAPIS,1.05)); px(0,v+3,32,1,rgb(LAPIS,0.6)); px(0,v+4,32,4,rgb(GOLD,1)); px(0,v+4,32,1,'#ffe9a6'); px(0,v+7,32,1,rgb(GOLD,0.62)); } },   // 3 the striped headcloth
+    px => { for(let v=0;v<32;v+=8){ px(0,v,32,3,rgb(DEEP,1.05)); px(0,v+2,32,1,rgb(DEEP,0.66)); px(0,v+3,32,5,rgb(GOLD,1)); px(0,v+3,32,1,'#ffe9b4'); px(0,v+7,32,1,rgb(GOLD,0.66)); } },   // 3 the striped headcloth
     px => { for(let v=0;v<32;v+=4) for(let u=0;u<32;u+=4) px(u,v,4,4,rgb(GOLD,0.88+h(u,v)*0.2)); px(0,0,32,3,'#ffeaa8'); px(0,28,32,4,rgb(GOLD,0.6)); },                                        // 4 gold
     px => { for(let v=0;v<32;v+=2) px(0,v,32,2,rgb([255,236,150],1.06-v/220)); for(let i=0;i<9;i++) px(h(i,7)*28|0,h(i,8)*28|0,3,1,'rgba(255,250,214,0.35)'); },                              // 5 the mask
-    px => { px(0,0,32,32,rgb(GOLD,0.9)); beads(px,2,[52,196,186]); beads(px,10,[206,66,44]); beads(px,18,LAPIS); beads(px,26,[52,196,186]); },                                              // 6 the broad collar
-    px => { px(0,0,32,32,rgb(LAPIS,1)); for(let i=0;i<30;i++) px(h(i,5)*31|0,h(i,6)*31|0,1,1,h(i,9)>0.6?rgb(GOLD,1):'rgba(12,20,70,0.6)'); px(0,0,32,2,rgb(LAPIS,1.5)); },                     // 7 lapis
-    px => { for(let u=0;u<32;u+=8){ px(u,0,6,32,rgb([30,118,132],1)); px(u,0,2,32,rgb([30,118,132],1.35)); px(u+5,0,1,32,rgb([30,118,132],0.55)); px(u+6,0,2,32,rgb(GOLD,1)); } px(0,27,32,5,rgb(GOLD,1)); px(0,27,32,1,'#ffeaa8'); },   // 8 the pleated kilt
-    px => { px(0,0,32,32,'#141726'); for(let i=0;i<14;i++) px(h(i,2)*28|0,h(i,4)*28|0,3,2,'rgba(70,84,130,0.30)'); },   // 9 the dark inside
+    px => { px(0,0,32,32,rgb(GOLD,0.9)); beads(px,2,TEAL); beads(px,10,RED); beads(px,18,[240,224,190]); beads(px,26,TEAL); },                                              // 6 the broad collar
+    px => { px(0,0,32,32,rgb(DEEP,0.9)); for(let i=0;i<30;i++) px(h(i,5)*31|0,h(i,6)*31|0,1,1,h(i,9)>0.6?rgb(GOLD,1):'rgba(10,34,38,0.6)'); px(0,0,32,2,rgb(DEEP,1.4)); },                       // 7 the dark inlay: brows, eyes, the cobra
+    px => { for(let u=0;u<32;u+=4){ px(u,0,4,32,rgb([246,234,206],1)); px(u,0,1,32,'#fffaf0'); px(u+3,0,1,32,rgb([196,168,126],1)); } px(0,24,32,2,rgb(TEAL,1)); px(0,27,32,5,rgb(GOLD,1)); px(0,27,32,1,'#ffeab4'); },   // 8 the pleated kilt, white linen
+    px => { px(0,0,32,32,'#3a261b'); for(let i=0;i<14;i++) px(h(i,2)*28|0,h(i,4)*28|0,3,2,'rgba(134,92,58,0.30)'); },   // 9 the dark inside
   ]);
 }
 const COLOSSUS_FALL = 2.1;   // how long it takes to come to pieces
 function makeColossus(){
-  const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({map:colossusCoat()}); mat.userData.hex = 0x5a6c9c;
-  mat.color.setRGB(0.92, 1.00, 1.42);
-  const STONE = 0, WORN = 1, GLYPH = 2, CLOTH = 3, GOLD = 4, MASK = 5, COLLAR = 6, LAPIS = 7, KILT = 8, DARK = 9;
+  const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({map:colossusCoat()}); mat.userData.hex = 0xdabe90;
+  mat.color.setRGB(0.90, 0.94, 1.15);                                       // a little of the torches' orange taken back out of him
+  const STONE = 0, WORN = 1, GLYPH = 2, CLOTH = 3, GOLD = 4, MASK = 5, COLLAR = 6, INLAY = 7, KILT = 8, DARK = 9;
   const FRONT = [STONE,STONE,WORN,STONE,GLYPH,GLYPH], TOP = [STONE,STONE,WORN,STONE,STONE,STONE];   // inscribed front and back / plain, pale on top
   const box = coatBoxer(mat, 3, 0.60), parts = [], glows = [];
   // `out`: which way it drifts from its place; `lie`: where on the floor it comes to rest, and how far over
@@ -14047,7 +14061,7 @@ function makeColossus(){
   box(collar, 0.62,0.09,0.54, 0,0.05,-0.01, GOLD); box(collar, 0.90,0.09,0.70, 0,-0.015,0, [COLLAR,COLLAR,GOLD,GOLD,COLLAR,COLLAR]);
   box(collar, 1.06,0.055,0.76, 0,-0.075,0, GOLD);
   box(collar, 0.70,0.17,0.06, 0,-0.165,0.375, COLLAR); box(collar, 0.46,0.13,0.055, 0,-0.305,0.367, COLLAR); box(collar, 0.50,0.035,0.07, 0,-0.385,0.374, GOLD);
-  [-2,-1,0,1,2].forEach(i => box(collar, 0.05,0.085,0.05, i*0.10,-0.435,0.374, i&1?LAPIS:GOLD));
+  [-2,-1,0,1,2].forEach(i => box(collar, 0.05,0.085,0.05, i*0.10,-0.435,0.374, i&1?INLAY:GOLD));
 
   // ---- the head: the gold mask in its striped headcloth, a corner of the face gone and the light looking out of it ----
   lit(g, 0,2.115,0.04, [[0.20,0.12,0.20, 0,0,0, 0, TEAL], [0.11,0.14,0.23, 0,0,0, 0, HOT]]);
@@ -14055,9 +14069,9 @@ function makeColossus(){
   box(H, 0.27,0.46,0.38, -0.085,0,0.03, MASK); box(H, 0.17,0.25,0.38, 0.135,0.105,0.03, MASK);         // the mask, and what is left of its other side
   box(H, 0.155,0.23,0.30, 0.132,-0.125,0.01, DARK); box(H, 0.27,0.11,0.12, -0.05,-0.205,0.185, MASK);
   box(H, 0.085,0.17,0.10, 0,-0.015,0.265, MASK); box(H, 0.12,0.05,0.09, 0,-0.085,0.258, MASK);         // nose
-  box(H, 0.15,0.030,0.05, -0.035,-0.140,0.236, LAPIS); box(H, 0.12,0.028,0.055, -0.035,-0.172,0.236, GOLD);   // mouth
-  [-1,1].forEach(s => { box(H, 0.17,0.036,0.05, s*0.118,0.128,0.232, LAPIS, 0,0,s*-0.10);               // brow, and the line drawn round the eye
-    box(H, 0.175,0.105,0.03, s*0.115,0.055,0.226, DARK); box(H, 0.055,0.034,0.06, s*0.215,0.035,0.215, LAPIS); });
+  box(H, 0.15,0.030,0.05, -0.035,-0.140,0.236, INLAY); box(H, 0.12,0.028,0.055, -0.035,-0.172,0.236, GOLD);   // mouth
+  [-1,1].forEach(s => { box(H, 0.17,0.036,0.05, s*0.118,0.128,0.232, INLAY, 0,0,s*-0.10);               // brow, and the line drawn round the eye
+    box(H, 0.175,0.105,0.03, s*0.115,0.055,0.226, DARK); box(H, 0.055,0.034,0.06, s*0.215,0.035,0.215, INLAY); });
   lit(H, 0,0,0, [[0.135,0.062,0.03, -0.112,0.056,0.234, 0, TEAL], [0.135,0.062,0.03, 0.112,0.056,0.234, 0, TEAL], [0.055,0.058,0.036, -0.105,0.056,0.236, 0, HOT], [0.055,0.058,0.036, 0.105,0.056,0.236, 0, HOT],
     [0.022,0.21,0.02, 0.052,-0.118,0.168, 0, HOT], [0.15,0.022,0.02, 0.128,-0.022,0.170, 0, HOT], [0.07,0.022,0.02, 0.10,-0.13,0.164, 0, TEAL], [0.022,0.10,0.02, 0.135,-0.10,0.164, 0, TEAL]]);
   box(H, 0.54,0.075,0.50, 0,0.215,0.01, GOLD); box(H, 0.56,0.15,0.52, 0,0.315,-0.01, CLOTH); box(H, 0.44,0.08,0.42, 0,0.42,-0.02, CLOTH);
@@ -14067,7 +14081,7 @@ function makeColossus(){
   const low = (n, x, s) => { box(n, 0.25,0.16,0.33, x,0,-0.04, CLOTH); box(n, 0.18,0.36,0.11, x-s*0.055,-0.20,0.155, CLOTH); box(n, 0.20,0.055,0.13, x-s*0.055,-0.395,0.155, GOLD); };
   wing(H, -1, 0); wing(H, 1, 0); { const n = rigJoint(H, 0,-0.18,0); low(n, -0.365, -1); }
   const snapped = part(H, 0.41,-0.20,0.02, [1.1,-0.5,0.3], null, 0); low(snapped, 0, 1); snapped.rotation.z = 0.16;   // its other side has come away
-  box(H, 0.085,0.17,0.08, 0,0.285,0.285, GOLD); box(H, 0.15,0.13,0.05, 0,0.385,0.305, [LAPIS,LAPIS,GOLD,GOLD,LAPIS,GOLD]); box(H, 0.075,0.07,0.13, 0,0.465,0.335, GOLD);   // the cobra on its brow
+  box(H, 0.085,0.17,0.08, 0,0.285,0.285, GOLD); box(H, 0.15,0.13,0.05, 0,0.385,0.305, [INLAY,INLAY,GOLD,GOLD,INLAY,GOLD]); box(H, 0.075,0.07,0.13, 0,0.465,0.335, GOLD);   // the cobra on its brow
   box(H, 0.11,0.28,0.11, -0.02,-0.390,0.205, CLOTH); box(H, 0.14,0.07,0.15, -0.02,-0.545,0.230, GOLD); // the false beard
 
   H.scale.setScalar(1.16);
@@ -14107,7 +14121,7 @@ function makeColossus(){
   g.userData.tick = colossusTick; g.userData.fall = colossusTick; g.userData.fallDur = COLOSSUS_FALL;
   g.userData.shotFrom = orb; g.userData.shotCol = 0x5ff5e0;               // it throws what is in its hand
   g.userData.heads = {containsPoint(p){ const q = H.worldToLocal(g.localToWorld(p.clone())); return Math.abs(q.x) < 0.54 && q.y > -0.42 && q.y < 0.56 && q.z > -0.42 && q.z < 0.46; }};
-  g.userData.debrisCols = [0x42507a, 0x6476a4, 0xf0ba48, 0x2242a8, 0x35f0d8];
+  g.userData.debrisCols = [0xdabe90, 0xf0deba, 0xe8b652, 0x8e6842, 0x35f0d8];
   g.userData.bodyMeshes = []; g.traverse(o => { if(o.isMesh && o.material === mat) g.userData.bodyMeshes.push(o); });
   attachEnemyMarker(g);
   return g;
@@ -14150,10 +14164,10 @@ function colossusTick(b, dt, fall){
 }
 
 // ===== THE TOMB OF THE BROKEN KING — the Colossus's own chamber. It used to be an orange cave with gold and teal strips
-// laid over it, older than he is, and once he was redrawn in blue granite and gold nothing in the room had anything to
-// do with him. Now it is his: the same granite, gilding and striped cloth he is made of (colossusCoat) on its columns,
-// its seated kings and what has fallen, under a ceiling of gold stars. The walls stay pale so that he does not get lost
-// against them. The far wall is a winged sun, and under it stands the pedestal he has stepped down from.
+// laid over it, then a blue one. Now it is sand all through, and his: the stone, gilding and striped cloth he is made of
+// (colossusCoat) on its seated kings and what has fallen, rose-brown granite underfoot and a ceiling of gold stars. All of
+// it is a step or two deeper than he is, so that he does not get lost against it, and the painters' colours are left in
+// small places: a line of turquoise, a bead of red, blue only on the scarab, the eye and the kings' headcloths. The far wall is a winged sun, and under it stands the pedestal he has stepped down from.
 // Built here and not with the other arenas because it wears his coat. The columns, blocks and heaps stand where they
 // always did, so the fight is the same fight; only the pillar right behind him has gone, which hid the wall. =====
 function tombArt(w, h, paint){
@@ -14172,7 +14186,7 @@ function tombArt(w, h, paint){
   px.disc = (cx, cy, r, f) => { x.fillStyle = f; for(let y=-r;y<r;y++){ const k = Math.round(Math.sqrt(r*r-(y+0.5)*(y+0.5))); x.fillRect(cx-k, cy+y, k*2, 1); } };
   paint(px); return c;
 }
-const TOMB_INK = {lapis:[40,74,176], teal:[38,160,158], red:[190,72,48], gold:[238,186,74], cream:[238,224,190], skin:[178,98,60], ink:[44,40,62]};
+const TOMB_INK = {umber:[112,84,62], clay:[176,140,100], teal:[56,138,142], red:[170,82,60], gold:[212,174,108], cream:[214,190,152], blue:[56,90,140], skin:[150,94,66], ink:[68,50,42]};
 const TOMB_GLYPHS = ['012100 010100 012100 111110 001000 001000','000000 011110 110011 011110 001001 010000','001100 011110 001111 011110 011100 010100','000000 010101 101010 000000 010101 101010',
   '011100 010000 011110 010010 010010 011110','001100 011110 111111 111111 011110 001100','001000 011000 011100 011000 001000 001000','110000 010011 010101 011001 000001 000001','000000 100001 111111 111111 011110 000000','111111 100001 101101 101101 100001 000000']
   .map(s => s.replace(/2/g,'1').split(' '));
@@ -14184,20 +14198,20 @@ function tombPlaster(px, w, h, base, seed){
 // a figure in the Egyptian way, 24 by 66 before `s`, walking to the right (d = 1) or the left (-1). kind: king | falcon | jackal
 function tombFigure(px, X, Y, s, d, kind){
   const I = TOMB_INK, c = (a,k) => coatRgb(a,k||1), u = x => X + d*x*s, R = (x,y,w,h,f) => px(d > 0 ? u(x) : u(x+w), Y+y*s, w*s, h*s, f), P = (pts,f) => px.poly(pts.map(([x,y]) => [u(x), Y+y*s]), f);
-  const skin = kind === 'king' ? I.skin : kind === 'falcon' ? [150,84,56] : [52,48,70];
+  const skin = kind === 'king' ? I.skin : kind === 'falcon' ? [150,84,56] : [62,46,40];
   R(4,44,4,20,c(skin,0.86)); R(4,63,8,3,c(skin,0.86)); R(13,44,4,20,c(skin)); R(13,63,8,3,c(skin));        // legs, one before the other
-  P([[4,30],[16,30],[21,46],[2,46]], c(kind === 'king' ? [246,238,216] : I.teal)); P([[11,31],[16,31],[21,46],[13,46]], c(I.gold)); R(4,29,13,3,c(I.lapis)); R(4,30,13,1,c(I.gold));
-  P([[0,14],[20,14],[15,30],[6,30]], c(skin)); R(3,14,14,2,c(I.gold)); R(4,16,12,2,c(I.lapis)); R(6,18,8,1,c(I.teal));
+  P([[4,30],[16,30],[21,46],[2,46]], c(kind === 'king' ? [246,238,216] : I.teal)); P([[11,31],[16,31],[21,46],[13,46]], c(I.gold)); R(4,29,13,3,c(I.umber)); R(4,30,13,1,c(I.gold));
+  P([[0,14],[20,14],[15,30],[6,30]], c(skin)); R(3,14,14,2,c(I.gold)); R(4,16,12,2,c(I.umber)); R(6,18,8,1,c(I.teal));
   R(-1,15,3,16,c(skin,0.9)); R(-1,22,3,2,c(I.gold)); R(19,16,12,3,c(skin)); R(24,16,2,3,c(I.gold));          // one arm down, one held out
   R(-2,32,5,1,c(I.gold)); R(0,29,1,8,c(I.gold));
   if(kind === 'king'){
     R(8,4,8,9,c(skin)); R(16,7,1,2,c(skin)); R(12,6,3,2,'#fff6e0'); R(13,6,2,2,c(I.ink)); R(11,5,5,1,c(I.ink)); R(13,13,2,4,c(I.gold));
-    P([[4,-1],[15,-1],[16,4],[10,5],[8,15],[2,15]], c(I.lapis)); for(let i=0;i<4;i++) R(4-i*0.4,2+i*3.4,5,1.2,c(I.gold)); R(4,2,12,1.6,c(I.gold)); R(16,-2,2,5,c(I.gold));
+    P([[4,-1],[15,-1],[16,4],[10,5],[8,15],[2,15]], c(I.blue)); for(let i=0;i<4;i++) R(4-i*0.4,2+i*3.4,5,1.2,c(I.gold)); R(4,2,12,1.6,c(I.gold)); R(16,-2,2,5,c(I.gold));
   } else if(kind === 'falcon'){
-    P([[7,3],[14,3],[17,7],[14,11],[14,15],[5,15]], c([246,238,216])); P([[4,4],[9,3],[9,15],[2,15]], c(I.lapis)); R(12,6,2,2,c(I.ink)); R(12,8,1,3,c(I.ink)); R(16,7,3,2,c(I.gold)); R(17,9,2,1,c(I.ink));
+    P([[7,3],[14,3],[17,7],[14,11],[14,15],[5,15]], c([246,238,216])); P([[4,4],[9,3],[9,15],[2,15]], c(I.blue)); R(12,6,2,2,c(I.ink)); R(12,8,1,3,c(I.ink)); R(16,7,3,2,c(I.gold)); R(17,9,2,1,c(I.ink));
     px.disc(Math.round(u(10)), Math.round(Y-6*s), Math.round(7*s), c(I.gold)); px.disc(Math.round(u(10)), Math.round(Y-6*s), Math.round(5.4*s), c(I.red));
   } else {
-    P([[6,3],[14,3],[23,8],[23,11],[13,12],[13,15],[5,15]], c(skin)); P([[6,4],[8,-8],[11,3]], c(skin)); R(12,5,3,1.4,c(I.gold)); R(22,8,2,1.6,c(I.ink)); R(3,8,4,8,c(I.lapis)); R(3,11,4,1,c(I.gold));
+    P([[6,3],[14,3],[23,8],[23,11],[13,12],[13,15],[5,15]], c(skin)); P([[6,4],[8,-8],[11,3]], c(skin)); R(12,5,3,1.4,c(I.gold)); R(22,8,2,1.6,c(I.ink)); R(3,8,4,8,c(I.umber)); R(3,11,4,1,c(I.gold));
   }
 }
 // the painted panels between the pilasters: 6 by 6.5 metres
@@ -14205,23 +14219,23 @@ function tombMural(k){
   const I = TOMB_INK, W = 96, H = 104, c = (a,m) => coatRgb(a,m||1);
   return tombArt(W, H, px => {
     tombPlaster(px, W, H, I.cream, k*7);
-    px(0,0,W,2,c(I.gold)); px(0,2,W,8,c(I.lapis)); for(let u=5;u<W;u+=10){ px(u,4,1,5,c(I.gold,1.05)); px(u-2,5,5,1,c(I.gold,1.05)); px(u-1,7,3,1,c(I.gold,1.05)); } px(0,10,W,2,c(I.gold));
-    for(let u=0,i=0;u<W;u+=6,i++){ const f = [I.teal,I.red,I.lapis][i%3]; px(u+1,13,4,6,c(f)); px(u+2,12,2,1,c(f)); px(u+1,15,4,1,c(I.gold)); px(u+2,19,2,2,c(f,0.8)); }
-    [[88,2,I.gold],[90,4,I.lapis],[94,1,I.gold],[95,3,I.teal],[98,1,I.gold],[99,3,I.red],[102,2,I.gold]].forEach(([v,h,f]) => px(0,v,W,h,c(f)));
-    const glyphs = (u, v0, v1, f, seed) => { px(u-2,v0,1,v1-v0,c(I.ink,1.6)); px(u+7,v0,1,v1-v0,c(I.ink,1.6)); for(let v=v0+2,i=0;v<v1-6;v+=8,i++) tombGlyph(px, u, v, (coatHash(seed+k,i+2)*10)|0, c([I.lapis,I.red,I.ink,I.teal][(i+seed)%4])); };
-    if(k === 0){ tombFigure(px, 13,31,0.86,1,'king'); tombFigure(px, 83,31,0.86,-1,'falcon'); glyphs(45,24,60,I.lapis,1); px(43,68,12,3,c(I.gold)); px(47,71,4,15,c(I.gold,0.9)); px(43,62,3,6,c(I.teal)); px(48,60,3,8,c(I.red)); px(52,63,3,5,c(I.lapis)); }
+    px(0,0,W,2,c(I.gold)); px(0,2,W,8,c(I.umber)); for(let u=5;u<W;u+=10){ px(u,4,1,5,c(I.gold,1.05)); px(u-2,5,5,1,c(I.gold,1.05)); px(u-1,7,3,1,c(I.gold,1.05)); } px(0,10,W,2,c(I.gold));
+    for(let u=0,i=0;u<W;u+=6,i++){ const f = [I.teal,I.red,I.umber][i%3]; px(u+1,13,4,6,c(f)); px(u+2,12,2,1,c(f)); px(u+1,15,4,1,c(I.gold)); px(u+2,19,2,2,c(f,0.8)); }
+    [[88,2,I.gold],[90,4,I.umber],[94,1,I.gold],[95,3,I.teal],[98,1,I.gold],[99,3,I.red],[102,2,I.gold]].forEach(([v,h,f]) => px(0,v,W,h,c(f)));
+    const glyphs = (u, v0, v1, f, seed) => { px(u-2,v0,1,v1-v0,c(I.umber,1.15)); px(u+7,v0,1,v1-v0,c(I.umber,1.15)); for(let v=v0+2,i=0;v<v1-6;v+=8,i++) tombGlyph(px, u, v, (coatHash(seed+k,i+2)*10)|0, c([I.umber,I.ink,I.red,I.umber,I.teal][(i+seed)%5])); };
+    if(k === 0){ tombFigure(px, 13,31,0.86,1,'king'); tombFigure(px, 83,31,0.86,-1,'falcon'); glyphs(45,24,60,I.umber,1); px(43,68,12,3,c(I.gold)); px(47,71,4,15,c(I.gold,0.9)); px(43,62,3,6,c(I.teal)); px(48,60,3,8,c(I.red)); px(52,63,3,5,c(I.umber)); }
     else if(k === 1){                                                     // the scarab, wings up, rolling the sun
-      for(let s=-1;s<=1;s+=2) for(let i=0;i<34;i++){ const t = i/34, y = 58-t*20+t*t*8, L = 20-t*9; const u = 48+s*(9+i); px(u,y,1,3,c(I.gold)); px(u,y+3,1,L*0.4,c(i%4 ? I.teal : I.gold)); px(u,y+3+L*0.4,1,L*0.6,c(i%4 ? I.lapis : I.gold)); px(u,y+2+L,1,2,c(I.red)); }
-      px.disc(48,60,11,c(I.lapis,0.7)); px.disc(48,60,9,c(I.lapis)); px(47,52,2,18,c(I.gold)); px(39,57,18,2,c(I.gold)); px(43,46,10,5,c(I.lapis)); px(40,43,2,6,c(I.gold)); px(54,43,2,6,c(I.gold));
-      px.disc(48,34,9,c(I.gold)); px.disc(48,34,7,c(I.red)); [-1,1].forEach(s => { px(48+s*8-1,70,2,8,c(I.lapis)); px(48+s*12-2,77,5,2,c(I.lapis)); });
+      for(let s=-1;s<=1;s+=2) for(let i=0;i<34;i++){ const t = i/34, y = 58-t*20+t*t*8, L = 20-t*9; const u = 48+s*(9+i); px(u,y,1,3,c(I.gold)); px(u,y+3,1,L*0.4,c(i%4 ? I.teal : I.gold)); px(u,y+3+L*0.4,1,L*0.6,c(i%4 ? I.clay : I.gold)); px(u,y+2+L,1,2,c(I.red)); }
+      px.disc(48,60,11,c(I.blue,0.7)); px.disc(48,60,9,c(I.blue)); px(47,52,2,18,c(I.gold)); px(39,57,18,2,c(I.gold)); px(43,46,10,5,c(I.blue)); px(40,43,2,6,c(I.gold)); px(54,43,2,6,c(I.gold));
+      px.disc(48,34,9,c(I.gold)); px.disc(48,34,7,c(I.red)); [-1,1].forEach(s => { px(48+s*8-1,70,2,8,c(I.umber)); px(48+s*12-2,77,5,2,c(I.umber)); });
       for(let i=0;i<9;i++){ if(i > 2 && i < 6) continue; tombGlyph(px, 4+i*10, 80, 0, c(i%2 ? I.gold : I.teal)); } glyphs(6,24,52,I.red,4); glyphs(85,24,52,I.red,7); }
     else if(k === 2){                                                     // the eye, over a bed of lotus
-      px.poly([[14,42],[36,30],[62,31],[84,44],[62,55],[36,56]], c(I.ink)); px.poly([[20,42],[38,34],[60,34],[77,44],[60,52],[38,53]], '#fff6e0'); px.disc(48,43,9,c(I.lapis)); px.disc(48,43,5,c(I.ink)); px(45,39,3,3,'#fff6e0');
-      px.poly([[14,34],[36,23],[64,23],[86,34],[64,27],[36,27]], c(I.lapis)); px.poly([[40,55],[46,55],[42,74],[36,74]], c(I.teal)); for(let i=0;i<18;i++) px(56+i,55+i*0.85,4,2,c(I.gold)); px(70,66,8,2,c(I.gold)); px(76,61,2,6,c(I.gold));
-      for(let i=0;i<8;i++){ const u = 6+i*12; px(u+1,78,1,10,c(I.teal,0.8)); px.poly([[u-3,72],[u+1.5,79],[u+6,72],[u+3.5,75],[u+1.5,69],[u-0.5,75]], c(i%2 ? I.lapis : I.red)); } }
-    else { tombFigure(px, 80,31,0.86,-1,'jackal'); glyphs(8,24,86,I.lapis,2); glyphs(19,24,86,I.lapis,5);                                          // the weighing of the heart
+      px.poly([[14,42],[36,30],[62,31],[84,44],[62,55],[36,56]], c(I.ink)); px.poly([[20,42],[38,34],[60,34],[77,44],[60,52],[38,53]], '#fff6e0'); px.disc(48,43,9,c(I.blue)); px.disc(48,43,5,c(I.ink)); px(45,39,3,3,'#fff6e0');
+      px.poly([[14,34],[36,23],[64,23],[86,34],[64,27],[36,27]], c(I.umber)); px.poly([[40,55],[46,55],[42,74],[36,74]], c(I.teal)); for(let i=0;i<18;i++) px(56+i,55+i*0.85,4,2,c(I.gold)); px(70,66,8,2,c(I.gold)); px(76,61,2,6,c(I.gold));
+      for(let i=0;i<8;i++){ const u = 6+i*12; px(u+1,78,1,10,c(I.teal,0.8)); px.poly([[u-3,72],[u+1.5,79],[u+6,72],[u+3.5,75],[u+1.5,69],[u-0.5,75]], c(i%2 ? I.umber : I.red)); } }
+    else { tombFigure(px, 80,31,0.86,-1,'jackal'); glyphs(8,24,86,I.umber,2); glyphs(19,24,86,I.umber,5);                                          // the weighing of the heart
       px(43,40,2,46,c(I.gold)); px(31,42,26,2,c(I.gold)); px(38,84,12,3,c(I.gold,0.85)); [31,56].forEach((u,i) => { px(u,44,1,16,c(I.ink,1.5)); px(u-4,60,9,2,c(I.gold)); px(u-2,55,4,5,c(i ? I.teal : I.red)); }); px.disc(44,36,4,c(I.red)); }
-    for(let i=0;i<7;i++){ const u = coatHash(k,i+20)*88, v = 24+coatHash(k,i+30)*60; for(let q=0;q<4;q++) px(u+coatHash(i,q)*6, v+q*2, 3+coatHash(i,q+5)*5, 2, coatRgb([222,206,172],0.97)); }    // where the paint has come away
+    for(let i=0;i<7;i++){ const u = coatHash(k,i+20)*88, v = 24+coatHash(k,i+30)*60; for(let q=0;q<4;q++) px(u+coatHash(i,q)*6, v+q*2, 3+coatHash(i,q+5)*5, 2, coatRgb([206,176,130],0.97)); }    // where the paint has come away
   });
 }
 // the far wall, 24 by 6.8 metres: a winged sun over the place where he stood
@@ -14237,34 +14251,34 @@ function tombWings(){
           if(y < 3) f = c(I.gold,1.05);
           else if(v < 0.32) f = ((sl%6) + (y%5)) < 2 ? c(I.gold) : c(I.teal, 0.92+((y/5|0)%2)*0.2);
           else if(v < 0.36 || (v > 0.62 && v < 0.655)) f = c(I.gold);
-          else if(v < 0.62) f = sl%8 === 0 ? c(I.gold) : c(I.lapis, sl%8 < 4 ? 1.12 : 0.92);
-          else f = sl%11 === 0 ? c(I.gold) : v > 0.92 ? c(I.red) : c(((sl/11)|0)%2 ? I.teal : I.lapis, sl%11 < 5 ? 1.12 : 0.94);
+          else if(v < 0.62) f = sl%8 === 0 ? c(I.gold) : c(I.umber, sl%8 < 4 ? 1.16 : 0.98);
+          else f = sl%11 === 0 ? c(I.gold) : v > 0.92 ? c(I.red) : c(((sl/11)|0)%2 ? I.teal : I.clay, sl%11 < 5 ? 1.10 : 0.94);
           px(x, top+y, 1, 1, f); }
       }
     }
     px.poly([[184,66],[190,62],[190,54],[210,54],[210,62],[216,66],[222,113],[178,113]], c(I.ink,0.92)); px.poly([[190,36],[210,36],[216,58],[212,64],[188,64],[184,58]], c(I.ink,0.92));   // his shape, clean on the wall where he kept the dust off it
     [[60,'king',1],[104,'jackal',1],[340,'king',-1],[296,'falcon',-1]].forEach(([x,k,d]) => tombFigure(px, x, 69, 0.62, d, k));
-    [16,28,40,84,92,128,140,152,248,260,272,316,324,360,372,384].forEach((u,i) => { px(u-2,64,1,46,c(I.ink,1.6)); for(let v=66,j=0;v<104;v+=8,j++) tombGlyph(px, u, v, (coatHash(i+50,j)*10)|0, c([I.lapis,I.red,I.ink,I.teal][(i+j)%4])); });
+    [16,28,40,84,92,128,140,152,248,260,272,316,324,360,372,384].forEach((u,i) => { px(u-2,64,1,46,c(I.umber,1.15)); for(let v=66,j=0;v<104;v+=8,j++) tombGlyph(px, u, v, (coatHash(i+50,j)*10)|0, c([I.umber,I.ink,I.red,I.umber,I.teal][(i+j)%5])); });
     px(0,0,W,2,c(I.gold)); px(0,H-3,W,3,c(I.gold));
   });
 }
-// the whole floor on one canvas: pale slabs, a blue road down the middle, and a sun laid in the stone where he lands
+// the whole floor on one canvas: sand-coloured slabs, a road of brown granite down the middle, and a sun laid in the stone where he lands
 function tombFloor(R, sunZ){
-  const I = TOMB_INK, N = 1024, m = N/(R*2), G = [50,70,122], c = (a,k) => coatRgb(a === I.gold ? [206,148,58] : a === I.lapis ? [34,62,150] : a === I.teal ? [40,142,140] : a,k||1);
+  const I = TOMB_INK, N = 1024, m = N/(R*2), G = [144,124,102], c = (a,k) => coatRgb(a === I.gold ? [208,168,100] : a,k||1);
   return tombArt(N, N, px => {
     for(let j=0;j<16;j++) for(let i=-1;i<16;i++){
       const x0 = i*64+(j%2)*32, y0 = j*64, tone = 0.90+coatHash(i+3,j)*0.13;
-      px(x0,y0,64,64,c([126,108,86])); for(let v=1;v<63;v+=4) for(let u=1;u<63;u+=4) px(x0+u,y0+v,Math.min(4,63-u),Math.min(4,63-v),c([222,205,170],tone*(0.96+coatHash(u+i*9,v+j*5)*0.07)));
+      px(x0,y0,64,64,c([128,98,68])); for(let v=1;v<63;v+=4) for(let u=1;u<63;u+=4) px(x0+u,y0+v,Math.min(4,63-u),Math.min(4,63-v),c([206,182,146],tone*(0.96+coatHash(u+i*9,v+j*5)*0.07)));
       px(x0+1,y0+1,62,1,'rgba(255,248,226,0.45)'); px(x0+1,y0+62,62,1,'rgba(96,76,54,0.35)');
       if(coatHash(i,j+9) > 0.62){ let u = x0+8+coatHash(i,j+2)*44, v = y0+2; for(let q=0;q<13;q++){ px(u,v,2,5,'rgba(104,86,66,0.75)'); u += (coatHash(q+i,j)-0.5)*9; v += 4.5; } }
     }
     const mid = N/2, sy = mid+sunZ*m, half = 2.5*m;
-    for(let v=sy;v<N;v+=32) for(let u=-1;u<1;u++){ const x0 = mid+u*half; for(let b=0;b<32;b+=4) for(let a=0;a<half;a+=4) px(x0+a,v+b,4,4,c(G,0.90+coatHash(a+u*70,b+v)*0.18)); px(x0,v,half,1,'rgba(12,18,48,0.6)'); }
+    for(let v=sy;v<N;v+=32) for(let u=-1;u<1;u++){ const x0 = mid+u*half; for(let b=0;b<32;b+=4) for(let a=0;a<half;a+=4) px(x0+a,v+b,4,4,c(G,0.90+coatHash(a+u*70,b+v)*0.18)); px(x0,v,half,1,'rgba(74,46,28,0.6)'); }
     [-1,1].forEach(s => { const e = mid+s*half; px(e-(s>0?0:9),sy,9,N-sy,c(I.gold)); px(e-(s>0?-3:6),sy,3,N-sy,c(I.teal)); });
     for(let v=sy+190;v<N-20;v+=62){ px.poly([[mid,v],[mid+17,v+15],[mid,v+30],[mid-17,v+15]], c(I.gold)); px.poly([[mid,v+5],[mid+12,v+15],[mid,v+25],[mid-12,v+15]], c(I.teal)); }
     const rad = 6.7*m;
     for(let y=-rad;y<rad;y+=2) for(let x=-rad;x<rad;x+=2){ const r = Math.hypot(x,y)/m, a = Math.atan2(y,x)/Math.PI*12, w = Math.abs(a-Math.round(a))*2; if(r > 6.7) continue; let f, k = 0.94+coatHash(x>>2,y>>2)*0.12;
-      if(r > 6.45 || (r > 5.05 && r < 5.3) || (r > 1.5 && r < 1.72)) f = I.gold; else if(r > 5.3) f = Math.floor(a*4)%4 === 0 && r > 5.6 && r < 6.15 ? I.gold : I.lapis; else if(r < 1.5) f = I.red;
+      if(r > 6.45 || (r > 5.05 && r < 5.3) || (r > 1.5 && r < 1.72)) f = I.gold; else if(r > 5.3) f = Math.floor(a*4)%4 === 0 && r > 5.6 && r < 6.15 ? I.gold : I.umber; else if(r < 1.5) f = I.red;
       else f = w < 0.62-(r-1.7)*0.16 ? ((Math.round(a)+24)%2 ? I.teal : I.gold) : G;
       px(mid+x, sy+y, 2, 2, c(f, k)); }
     for(let i=0;i<900;i++){                                               // sand blown in along the walls and out from under the heaps
@@ -14285,21 +14299,21 @@ function tombFloor(R, sunZ){
   const st = (w,hh,d,mat,x,y,z,s,sv) => { mustRepeat(mat.map); return put(laid(w,hh,d,s||4,sv), mat, x,y,z); };
   const flat = (w,hh,d,mat,x,y,z) => { const g = new THREE.BoxGeometry(w,hh,d); g.type = 'BufferGeometry'; const m = put(g, mat, x,y,z); m.castShadow = false; return m; };   // one picture, once
 
-  const lime = lam(tombArt(64, 64, px => { px(0,0,64,64,c([150,130,102])); for(let r=0;r<4;r++) for(let k=-1;k<3;k++){ const x0 = k*32+(r%2)*16, t = 0.94+h((k+2)%2+r*3,5)*0.10; for(let v=0;v<15;v+=5) for(let u=0;u<31;u+=4) px(x0+u,r*16+v,Math.min(4,31-u),5,c([230,213,176],t*(0.97+h(u,v+r)*0.05))); px(x0,r*16,31,1,'rgba(255,250,230,0.5)'); } }));
-  const granite = lam(tombArt(64, 64, px => { for(let r=0;r<2;r++) for(let k=-1;k<2;k++){ const x0 = k*64+r*32, y0 = r*32; for(let v=0;v<32;v+=4) for(let u=0;u<64;u+=4) px(x0+u,y0+v,4,4,c([70,92,146],0.88+h(u+1,v+r)*0.22)); for(let i=0;i<30;i++) px(x0+h(i,1)*62,y0+h(i,2)*31,h(i,3)>0.6?2:1,1,h(i,4)>0.45?'rgba(196,216,255,0.32)':'rgba(8,10,28,0.32)'); px(x0,y0,64,1,'rgba(206,222,255,0.4)'); px(x0,y0+31,64,1,'rgba(10,14,36,0.75)'); px(x0,y0,1,32,'rgba(10,14,36,0.6)'); } }));
-  const stars = lam(tombArt(64, 64, px => { for(let v=0;v<64;v+=4) for(let u=0;u<64;u+=4) px(u,v,4,4,c([30,56,150],0.90+h(u,v)*0.16)); [[16,16],[48,16],[0,48],[32,48],[64,48]].forEach(([u,v]) => { px(u-1,v-5,2,10,c(I.gold,1.08)); px(u-5,v-1,10,2,c(I.gold,1.08)); px(u-3,v-3,6,6,c(I.gold,1.08)); px(u-1,v-1,2,2,'#fff3c4'); }); }));
-  const band = lam(tombArt(64, 32, px => { px(0,0,64,32,c(I.gold)); px(0,3,64,11,c(I.lapis)); for(let u=0;u<64;u+=16){ px.disc(u+8,8,4,c(I.gold)); px.disc(u+8,8,2,c(I.red)); } for(let u=0;u<64;u+=8){ px(u+1,16,6,13,c([I.teal,I.lapis,I.red,I.lapis][(u/8)%4])); px(u+2,16,1,13,'rgba(255,255,255,0.22)'); } }));
+  const lime = lam(tombArt(64, 64, px => { px(0,0,64,64,c([134,102,70])); for(let r=0;r<4;r++) for(let k=-1;k<3;k++){ const x0 = k*32+(r%2)*16, t = 0.94+h((k+2)%2+r*3,5)*0.10; for(let v=0;v<15;v+=5) for(let u=0;u<31;u+=4) px(x0+u,r*16+v,Math.min(4,31-u),5,c([208,184,146],t*(0.97+h(u,v+r)*0.05))); px(x0,r*16,31,1,'rgba(255,250,230,0.5)'); } }));
+  const granite = lam(tombArt(64, 64, px => { for(let r=0;r<2;r++) for(let k=-1;k<2;k++){ const x0 = k*64+r*32, y0 = r*32; for(let v=0;v<32;v+=4) for(let u=0;u<64;u+=4) px(x0+u,y0+v,4,4,c([142,116,94],0.91+h(u+1,v+r)*0.17)); for(let i=0;i<30;i++) px(x0+h(i,1)*62,y0+h(i,2)*31,h(i,3)>0.6?2:1,1,h(i,4)>0.45?'rgba(255,228,196,0.30)':'rgba(64,38,24,0.32)'); px(x0,y0,64,1,'rgba(255,234,204,0.4)'); px(x0,y0+31,64,1,'rgba(62,38,24,0.75)'); px(x0,y0,1,32,'rgba(62,38,24,0.6)'); } }));
+  const stars = lam(tombArt(64, 64, px => { for(let v=0;v<64;v+=4) for(let u=0;u<64;u+=4) px(u,v,4,4,c([78,62,52],0.90+h(u,v)*0.16)); [[16,16],[48,16],[0,48],[32,48],[64,48]].forEach(([u,v]) => { px(u-1,v-5,2,10,c(I.gold,1.08)); px(u-5,v-1,10,2,c(I.gold,1.08)); px(u-3,v-3,6,6,c(I.gold,1.08)); px(u-1,v-1,2,2,'#fff3c4'); }); }));
+  const band = lam(tombArt(64, 32, px => { px(0,0,64,32,c(I.gold)); px(0,3,64,11,c(I.umber)); for(let u=0;u<64;u+=16){ px.disc(u+8,8,4,c(I.gold)); px.disc(u+8,8,2,c(I.red)); } for(let u=0;u<64;u+=8){ px(u+1,16,6,13,c([I.teal,I.clay,I.red,I.clay][(u/8)%4])); px(u+2,16,1,13,'rgba(255,255,255,0.22)'); } }));
   const shaftTex = lam(tombArt(96, 128, px => {
     tombPlaster(px, 96, 128, I.cream, 90);
-    [[0,3,I.gold],[3,5,I.lapis],[8,2,I.gold],[10,5,I.red],[15,2,I.gold],[17,5,I.teal],[22,2,I.gold],[74,2,I.gold],[76,14,I.lapis],[90,2,I.gold]].forEach(([v,k,f]) => px(0,v,96,k,c(f)));
-    for(let u=0,i=0;u<96;u+=12,i++){ px(u,24,1,50,c(I.ink,1.7)); for(let v=27,j=0;v<70;v+=8,j++) tombGlyph(px, u+4, v, (h(i+9,j)*10)|0, c([I.lapis,I.red,I.teal][(i+j)%3])); px(u+2,79,8,8,c(I.gold)); px(u+3,80,6,6,c(I.lapis)); px(u+5,81,2,4,c(I.gold)); }
-    for(let u=0,i=0;u<96;u+=12,i++){ px.poly([[u,128],[u+6,94],[u+12,128]], c(i%2 ? I.teal : I.lapis)); px.poly([[u+3,128],[u+6,104],[u+9,128]], c(i%2 ? I.lapis : I.teal,1.25)); px.poly([[u+6,128],[u+12,110],[u+18,128]], c(I.gold)); } px.poly([[-6,128],[0,110],[6,128]], c(I.gold));
+    [[0,3,I.gold],[3,5,I.umber],[8,2,I.gold],[10,5,I.red],[15,2,I.gold],[17,5,I.teal],[22,2,I.gold],[74,2,I.gold],[76,14,I.umber],[90,2,I.gold]].forEach(([v,k,f]) => px(0,v,96,k,c(f)));
+    for(let u=0,i=0;u<96;u+=12,i++){ px(u,24,1,50,c(I.ink,1.7)); for(let v=27,j=0;v<70;v+=8,j++) tombGlyph(px, u+4, v, (h(i+9,j)*10)|0, c([I.umber,I.ink,I.umber,I.red,I.umber,I.teal][(i+j*2)%6])); px(u+2,79,8,8,c(I.gold)); px(u+3,80,6,6,c(I.umber)); px(u+5,81,2,4,c(I.gold)); }
+    for(let u=0,i=0;u<96;u+=12,i++){ px.poly([[u,128],[u+6,94],[u+12,128]], c(i%2 ? I.teal : I.umber)); px.poly([[u+3,128],[u+6,104],[u+9,128]], c(I.clay,i%2 ? 1.2 : 1)); px.poly([[u+6,128],[u+12,110],[u+18,128]], c(I.cream,0.80)); } px.poly([[-6,128],[0,110],[6,128]], c(I.cream,0.80));
   }));
-  const bell = lam(tombArt(96, 32, px => { px(0,0,96,32,c(I.cream)); for(let u=0,i=0;u<96;u+=12,i++){ px.poly([[u,32],[u,14],[u+6,1],[u+12,14],[u+12,32]], c(i%2 ? I.lapis : I.teal)); px.poly([[u+3,32],[u+3,17],[u+6,8],[u+9,17],[u+9,32]], c(i%2 ? I.teal : I.lapis,1.2)); px(u+5,14,2,18,c(I.gold)); } px(0,0,96,2,c(I.gold)); px(0,28,96,4,c(I.gold)); }));
-  const gilt = lam(tombArt(32, 32, px => { for(let v=0;v<32;v+=4) for(let u=0;u<32;u+=4) px(u,v,4,4,c([214,158,62],0.90+h(u,v)*0.18)); }));
-  const murals = [0,1,2,3].map(k => lam(tombMural(k))), wings = lam(tombWings()), sand = lam(tombArt(64, 64, px => { for(let v=0;v<64;v+=2) for(let u=0;u<64;u+=2) px(u,v,2,2,c([232,192,130],0.93+h(u,v)*0.10)); for(let i=0;i<40;i++) px(h(i,1)*60,h(i,2)*62,3+h(i,3)*6,1,'rgba(150,108,62,0.22)'); }));
-  const gold = new THREE.MeshLambertMaterial({color:0xd6962f}), bronze = new THREE.MeshLambertMaterial({color:0x8a5a2c});
-  const coat = new THREE.MeshLambertMaterial({map:colossusCoat()}); coat.color.setRGB(1.12,1.22,1.55);
+  const bell = lam(tombArt(96, 32, px => { px(0,0,96,32,c(I.cream)); for(let u=0,i=0;u<96;u+=12,i++){ px.poly([[u,32],[u,14],[u+6,1],[u+12,14],[u+12,32]], c(i%2 ? I.clay : I.teal)); px.poly([[u+3,32],[u+3,17],[u+6,8],[u+9,17],[u+9,32]], c(i%2 ? I.umber : I.clay,1.2)); px(u+5,14,2,18,c(I.gold)); } px(0,0,96,2,c(I.gold)); px(0,28,96,4,c(I.gold)); }));
+  const gilt = lam(tombArt(32, 32, px => { for(let v=0;v<32;v+=4) for(let u=0;u<32;u+=4) px(u,v,4,4,c([200,164,102],0.90+h(u,v)*0.18)); }));
+  const murals = [0,1,2,3].map(k => lam(tombMural(k))), wings = lam(tombWings()), sand = lam(tombArt(64, 64, px => { for(let v=0;v<64;v+=2) for(let u=0;u<64;u+=2) px(u,v,2,2,c([220,192,148],0.93+h(u,v)*0.10)); for(let i=0;i<40;i++) px(h(i,1)*60,h(i,2)*62,3+h(i,3)*6,1,'rgba(150,108,62,0.22)'); }));
+  const gold = new THREE.MeshLambertMaterial({color:0xb39a74}), bronze = new THREE.MeshLambertMaterial({color:0x8a5a2c});
+  const coat = new THREE.MeshLambertMaterial({map:colossusCoat()}); coat.color.setRGB(0.92,0.81,0.69);   // his stone, in the shade of the room
   const STONE = 0, WORN = 1, GLYPH = 2, CLOTH = 3, GOLD = 4, COLLAR = 6, KILT = 8, DARK = 9;
   const cb = coatBoxer(coat, 3, 1.9), HOT = 0xc8fff2, TEAL = 0x35f0d8, DEEP = 0x12b4b0, lit = list => { const m = new THREE.Mesh(tintedBoxes(list), litMat); A.add(m); return m; };
   const litMat = new THREE.MeshBasicMaterial({vertexColors:true, toneMapped:false});
@@ -14335,15 +14349,15 @@ function tombFloor(R, sunZ){
     if(w === 0) [-15.88,15.88].forEach((t,i) => panel(0,t,murals[i ? 3 : 0], 5.9,6.4, 4.9));
     else [-13.6,-6.8,0,6.8,13.6].forEach((t,i) => { if(w === 1 && i === 2) return; panel(w,t,murals[(i+w*2+(w === 3 ? 1 : 0))%4], 5.9,6.4, 4.9); });
   }
-  panel(0,0,wings, 24,6.8, 4.95);
+  wings.color.setScalar(0.84); panel(0,0,wings, 24,6.8, 4.95);          // the wall he is seen against, a shade under the rest
   // the sun on the wall, raised in gold, with his light in it
   { const s = (r,d,mat,z) => { const m = put(new THREE.CylinderGeometry(r,r,d,28), mat, 0,6.55,z); m.rotation.x = Math.PI/2; return m; };
-    s(1.62,0.34,gold,-22.22); s(1.28,0.40,new THREE.MeshLambertMaterial({color:0x2444a0}),-22.20); s(0.98,0.46,new THREE.MeshBasicMaterial({color:TEAL, toneMapped:false}),-22.18).castShadow = false; s(0.52,0.50,new THREE.MeshBasicMaterial({color:HOT, toneMapped:false}),-22.17).castShadow = false; }
+    s(1.62,0.34,gold,-22.22); s(1.28,0.40,new THREE.MeshLambertMaterial({color:0x84573e}),-22.20); s(0.98,0.46,new THREE.MeshBasicMaterial({color:TEAL, toneMapped:false}),-22.18).castShadow = false; s(0.52,0.50,new THREE.MeshBasicMaterial({color:HOT, toneMapped:false}),-22.17).castShadow = false; }
 
   // ---- the way in, shut behind you ----
   [-1,1].forEach(s => { st(0.95,6.3,0.95, granite, s*2.62,3.15,22.15); st(1.15,0.42,1.15, band, s*2.62,6.38,22.15, 4,0.42); });
   st(6.7,1.15,1.05, band, 0,7.15,22.14, 6.7,1.15); st(7.3,0.34,1.3, granite, 0,7.88,22.08);
-  flat(4.3,6.1,0.4, lam(tombArt(64, 96, px => { px(0,0,64,96,c([96,62,36])); for(let u=0;u<64;u+=8) for(let v=0;v<96;v+=6) px(u,v,7,6,c([112,74,44],0.88+h(u,v)*0.22)); [6,34,62,86].forEach(v => { px(0,v,64,6,c(I.gold,0.95)); px(0,v+5,64,1,c(I.gold,0.6)); for(let u=3;u<64;u+=8) px(u,v+1,3,3,c(I.lapis)); }); px(31,0,2,96,c([30,20,16])); })), 0,3.05,22.45);
+  flat(4.3,6.1,0.4, lam(tombArt(64, 96, px => { px(0,0,64,96,c([96,62,36])); for(let u=0;u<64;u+=8) for(let v=0;v<96;v+=6) px(u,v,7,6,c([112,74,44],0.88+h(u,v)*0.22)); [6,34,62,86].forEach(v => { px(0,v,64,6,c(I.gold,0.95)); px(0,v+5,64,1,c(I.gold,0.6)); for(let u=3;u<64;u+=8) px(u,v+1,3,3,c(I.umber)); }); px(31,0,2,96,c([30,20,16])); })), 0,3.05,22.45);
   { const m = put(new THREE.CylinderGeometry(0.62,0.62,0.16,20), gold, 0,3.6,22.16); m.rotation.x = Math.PI/2; }
 
   // ---- the sky he was buried under: a ceiling of stars, and the hole where the top of the pyramid came in ----
@@ -14361,7 +14375,7 @@ function tombFloor(R, sunZ){
     st(2.3,0.34,2.3, granite, x,0.17,z); cyl(1.06,1.12,0.30, gold, x,0.47,z);
     cyl(0.84,0.94,7.35, shaftTex, x,4.28,z).rotation.y = i*1.1; cyl(1.52,0.86,1.40, bell, x,8.64,z).rotation.y = i*0.7;
     st(2.0,0.30,2.0, granite, x,9.48,z); st(1.7,0.72,1.7, band, x,9.98,z, 3.4,0.72); addBox(x,z,2.3,2.3);
-    const L = new THREE.PointLight(0xffc27a, 1.5, 13); L.position.set(x*0.86,6.2,z*0.86); A.add(L);
+    const L = new THREE.PointLight(0xffe0bc, 1.3, 13); L.position.set(x*0.86,6.2,z*0.86); A.add(L);
   });
 
   // ---- the pedestal: two prints still burning where he stood, and pieces of him that did not follow ----
@@ -14374,7 +14388,7 @@ function tombFloor(R, sunZ){
 
   // ---- fire: warm along the walls, his colour at the far end ----
   const fire = (x,y,z,cold) => { put(new THREE.CylinderGeometry(0.46,0.26,0.30,12), bronze, x,y,z); lit(cold ? [[0.46,0.34,0.46, x,y+0.28,z, 0.4, DEEP],[0.30,0.62,0.30, x,y+0.40,z, 0.1, TEAL],[0.15,0.80,0.15, x,y+0.48,z, 0.6, HOT]] : [[0.46,0.32,0.46, x,y+0.27,z, 0.4, 0xff7a2a],[0.30,0.58,0.30, x,y+0.39,z, 0.1, 0xffb23c],[0.15,0.76,0.15, x,y+0.47,z, 0.6, 0xfff0b0]]);
-    const L = new THREE.PointLight(cold ? 0x7fe4dc : 0xffb060, cold ? 0.9 : 1.7, cold ? 10 : 12); L.position.set(x*0.95,y+0.9,z*0.95); A.add(L); };
+    const L = new THREE.PointLight(cold ? 0x7fe4dc : 0xffcc9c, cold ? 0.9 : 1.7, cold ? 10 : 12); L.position.set(x*0.95,y+0.9,z*0.95); A.add(L); };
   [2,3].forEach(w => [-10.2,-3.4,3.4,10.2,17].forEach(t => { const x = (w === 2 ? -1 : 1)*21.55; st(0.62,0.16,0.3, granite, x,3.52,t); fire(x,3.72,t, t < -9); }));
   [-12.45,12.45].forEach(t => { st(0.3,0.16,0.62, granite, t,3.52,-21.55); fire(t,3.72,-21.55, true); });
   [-1,1].forEach(s => { put(new THREE.CylinderGeometry(0.20,0.42,1.5,10), bronze, s*5.0,0.75,-20.2); fire(s*5.0,1.66,-20.2, true); addBox(s*5.0,-20.2,0.95,0.95); });
@@ -27872,7 +27886,7 @@ function animate(){
       if(b.boulderCd <= 0 && distToPlayer >= 13 && distToPlayer < 28){
         b.boulderCd = (5.5 + Math.random()*1.5) * (colossusEnraged?0.7:1);
         spawnAoeTelegraph(camera.position.x, camera.position.z,
-          {ringColor:0x8a7050, fillColor:0xa8895e, impactColor:0xcbb27a, ringR:2.2, impactAt:1.05, dur:1.7, hitRadius:2.2, damage:20});
+          {ringColor:0xc23a22, fillColor:0xd8583a, impactColor:0xcbb27a, ringR:2.2, impactAt:1.05, dur:1.7, hitRadius:2.2, damage:20});   // carnelian: a sand-coloured ring does not show on a sand floor
         SFX.boss();
         setBanner('⚠ Boulder incoming!'); setTimeout(()=>{ if(bannerEl && bannerNow()==='⚠ Boulder incoming!') setBanner(''); },900);
       }
