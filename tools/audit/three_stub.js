@@ -3,12 +3,25 @@
 (function(global){
 
 // ---------- tiny 4x4 matrix helpers (column-major, same convention as three.js) ----------
-function matIdent(){ return [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]; }
+// A matrix here is a flat array of sixteen, where three.js has an object with an `elements` array: so the array is
+// also its own `elements`, and code written for either reads it.
+function selfElements(m){ Object.defineProperty(m, 'elements', {value:m, enumerable:false}); return m; }
+function matIdent(){ return selfElements([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]); }
 function matMul(a,b){
   const o = new Array(16);
   for(let c=0;c<4;c++) for(let r=0;r<4;r++){
     o[c*4+r] = a[0*4+r]*b[c*4+0] + a[1*4+r]*b[c*4+1] + a[2*4+r]*b[c*4+2] + a[3*4+r]*b[c*4+3];
   }
+  return selfElements(o);
+}
+// Every matrix in the game is a move, a turn and a scale, so the bottom row is always 0 0 0 1.
+function matInv(m){
+  const a=m[0],b=m[4],c=m[8], d=m[1],e=m[5],f=m[9], g=m[2],h=m[6],i=m[10];
+  const A=e*i-f*h, B=f*g-d*i, C=d*h-e*g, det=a*A+b*B+c*C, k=det ? 1/det : 0, o=matIdent();
+  o[0]=A*k; o[4]=(c*h-b*i)*k; o[8]=(b*f-c*e)*k;
+  o[1]=B*k; o[5]=(a*i-c*g)*k; o[9]=(c*d-a*f)*k;
+  o[2]=C*k; o[6]=(b*g-a*h)*k; o[10]=(a*e-b*d)*k;
+  const t=applyMat(o, m[12], m[13], m[14]); o[12]=-t.x; o[13]=-t.y; o[14]=-t.z;
   return o;
 }
 // three.js Object3D default Euler order is XYZ
@@ -55,6 +68,7 @@ class Vector3 {
   crossVectors(a,b){ this.x=a.y*b.z-a.z*b.y; this.y=a.z*b.x-a.x*b.z; this.z=a.x*b.y-a.y*b.x; return this; }
   applyQuaternion(){ return this; }
   setFromMatrixPosition(m){ this.x=m[12]; this.y=m[13]; this.z=m[14]; return this; }
+  setFromMatrixScale(m){ this.x=Math.hypot(m[0],m[1],m[2]); this.y=Math.hypot(m[4],m[5],m[6]); this.z=Math.hypot(m[8],m[9],m[10]); return this; }
   lerp(v,a){ this.x+=(v.x-this.x)*a; this.y+=(v.y-this.y)*a; this.z+=(v.z-this.z)*a; return this; }
   // lerpVectors was missing, which made every grenade in the game untestable headlessly: the flight
   // path calls it once per frame per grenade, so the harness threw before reaching any of that code.
@@ -108,7 +122,9 @@ class Quaternion {
 // ---------- geometry ----------
 // Each geometry records a local-space axis-aligned half-extent box. That is all the audit needs.
 class BufferGeometry {
-  constructor(){ this._half = {x:0,y:0,z:0}; this._offset={x:0,y:0,z:0}; this.parameters={}; this.attributes={}; }
+  constructor(){ this._half = {x:0,y:0,z:0}; this._offset={x:0,y:0,z:0}; this.parameters={}; this.attributes={}; this.boundingBox=null; this.boundingSphere=null; }
+  computeBoundingSphere(){ const h=this._half, o=this._offset; this.boundingSphere=new Sphere(new Vector3(o.x,o.y,o.z), Math.hypot(h.x,h.y,h.z)); }
+  computeBoundingBox(){ const h=this._half, o=this._offset; this.boundingBox=new Box3(new Vector3(o.x-h.x,o.y-h.y,o.z-h.z), new Vector3(o.x+h.x,o.y+h.y,o.z+h.z)); }
   translate(x,y,z){ this._offset.x+=x; this._offset.y+=y; this._offset.z+=z; return this; }
   // Rotations used to be no-ops, which was fine while every geometry was an opaque half-extent box.
   // PlaneGeometry now carries real vertices (the Fjord's sea is a plane whose every vertex moves each
@@ -242,12 +258,15 @@ class Matrix4 {
   identity(){ this.elements = matIdent(); return this; }
   makeRotationX(){ return this; } makeRotationY(){ return this; } makeRotationZ(){ return this; }
   makeTranslation(x,y,z){ this.elements=matIdent(); this.elements[12]=x; this.elements[13]=y; this.elements[14]=z; return this; }
-  makeScale(){ return this; } multiply(){ return this; } multiplyMatrices(){ return this; }
+  makeScale(){ return this; }
+  multiply(m){ this.elements=matMul(this.elements, m.elements); return this; }
+  premultiply(m){ this.elements=matMul(m.elements, this.elements); return this; }
+  multiplyMatrices(a,b){ this.elements=matMul(a.elements, b.elements); return this; }
   compose(p){ this.elements=matIdent(); this.elements[12]=p.x; this.elements[13]=p.y; this.elements[14]=p.z; return this; }
   setPosition(p){ this.elements[12]=p.x; this.elements[13]=p.y; this.elements[14]=p.z; return this; }
-  copy(m){ this.elements=m.elements.slice(); return this; }
-  clone(){ const m=new Matrix4(); m.elements=this.elements.slice(); return m; }
-  invert(){ return this; } transpose(){ return this; }
+  copy(m){ this.elements=selfElements(m.elements.slice()); return this; }
+  clone(){ return new Matrix4().copy(this); }
+  invert(){ this.elements=matInv(this.elements); return this; } transpose(){ return this; }
   extractRotation(){ return this; } lookAt(){ return this; }
 }
 
@@ -287,8 +306,8 @@ class Object3D {
   updateMatrix(){ this.matrix = composeTRS(this.position, this.rotation, this.scale); return this; }
   updateWorldMatrix(){ this.updateMatrixWorld(); return this; }
   applyMatrix4(){ return this; }
-  localToWorld(v){ return v; }
-  worldToLocal(v){ return v; }
+  localToWorld(v){ return v.applyMatrix4(this.matrixWorld); }
+  worldToLocal(v){ return v.applyMatrix4(matInv(this.matrixWorld)); }
   getWorldQuaternion(q){ return q||new Quaternion(); }
   getWorldScale(v){ v=v||new Vector3(); return v.copy(this.scale); }
   getWorldDirection(v){ v=v||new Vector3(); return v.set(0,0,-1); }
@@ -322,7 +341,7 @@ class InstancedMesh extends Mesh {
   // The per-instance matrices are the ONLY record of where an instanced mesh's geometry is. One
   // InstancedMesh is cols*rows bricks spread across a whole wall, while the mesh's own matrixWorld
   // sits at the wall's centre -- so discarding these (they used to be no-ops) made every brickWall
-  // in the game measure as one brick hanging in mid-air. See instancecheck.py.
+  // in the game measure as one brick hanging in mid-air.
   // dummy.matrix is a raw 16-element array in this stub and a Matrix4 in real three.js; take either.
   setMatrixAt(i, m){ if(m) this.__inst[i] = (m.elements ? m.elements : m).slice(); }
   getMatrixAt(i, m){ const e = this.__inst[i]; if(e && m && m.elements) m.elements = e.slice(); return m; }
@@ -364,6 +383,7 @@ class Color {
   multiply(c){ this.r*=c.r; this.g*=c.g; this.b*=c.b; return this; }
   addScalar(s){ this.r+=s; this.g+=s; this.b+=s; return this; }
   setRGB(r,g,b){ this.r=r; this.g=g; this.b=b; return this; }
+  setScalar(s){ this.r=s; this.g=s; this.b=s; return this; }
   setHex(h){ return this.set(h); }
   offsetHSL(){ return this; }
   clone(){ const c=new Color(); c.r=this.r;c.g=this.g;c.b=this.b; return c; }
@@ -401,8 +421,9 @@ class WebGLRenderer {
   constructor(){ this.domElement={ style:{}, addEventListener(){}, requestPointerLock(){}, getBoundingClientRect(){return{left:0,top:0,width:800,height:600};} };
     this.shadowMap={enabled:false,type:0};
     this.capabilities={ getMaxAnisotropy(){ return 16; } };
+    this.info={ render:{ frame:0 } };
   }
-  setSize(){} setPixelRatio(v){ this._pr=v; } getPixelRatio(){ return this._pr||1; } render(){} setClearColor(){} dispose(){}
+  setSize(){} setPixelRatio(v){ this._pr=v; } getPixelRatio(){ return this._pr||1; } render(){ this.info.render.frame++; } setClearColor(){} dispose(){}
 }
 // A real ray/box intersector. This used to be a stub that always returned [] -- which silently made every
 // weapon in the game untestable headlessly: firstHit() resolves every shot, swing and jab through
@@ -495,7 +516,26 @@ class Box3 {
     v.set(this.max.x-this.min.x, this.max.y-this.min.y, this.max.z-this.min.z); return v; }
   getCenter(t){ const v = t || new Vector3();
     v.set((this.min.x+this.max.x)/2, (this.min.y+this.max.y)/2, (this.min.z+this.max.z)/2); return v; }
+  clone(){ return new Box3(this.min.clone(), this.max.clone()); }
+  copy(b){ this.min.copy(b.min); this.max.copy(b.max); return this; }
+  union(b){ this.min.min(b.min); this.max.max(b.max); return this; }
+  expandByScalar(k){ this.min.addScalar(-k); this.max.addScalar(k); return this; }
+  containsPoint(p){ return p.x>=this.min.x && p.x<=this.max.x && p.y>=this.min.y && p.y<=this.max.y && p.z>=this.min.z && p.z<=this.max.z; }
+  applyMatrix4(m){
+    if(this.isEmpty()) return this;
+    const a=this.min.clone(), b=this.max.clone(), e=m.elements; this.makeEmpty();
+    for(let i=0;i<8;i++) this.expandByPoint(applyMat(e, i&1?b.x:a.x, i&2?b.y:a.y, i&4?b.z:a.z));
+    return this;
+  }
 }
+
+class Sphere {
+  constructor(c, r){ this.center=c||new Vector3(); this.radius=r===undefined ? -1 : r; }
+  set(c,r){ this.center.copy(c); this.radius=r; return this; }
+  copy(s){ this.center.copy(s.center); this.radius=s.radius; return this; }
+  applyMatrix4(m){ const k=new Vector3().setFromMatrixScale(m.elements); this.center.applyMatrix4(m); this.radius*=Math.max(k.x,k.y,k.z); return this; }
+}
+class Matrix3 { getNormalMatrix(){ return this; } }
 
 const THREE = {
   Scene, Group, Mesh, InstancedMesh, Sprite, Points, Line, LineSegments, Object3D,
@@ -510,7 +550,7 @@ const THREE = {
   MeshPhysicalMaterial, ShaderMaterial, RawShaderMaterial, ShadowMaterial,
   Color, Texture, CanvasTexture, Vector3, Vector2: Vector3, Euler, Quaternion,
   AmbientLight, HemisphereLight, PointLight, DirectionalLight, SpotLight,
-  Fog, FogExp2, PerspectiveCamera, WebGLRenderer, Raycaster, Clock, Box3,
+  Fog, FogExp2, PerspectiveCamera, WebGLRenderer, Raycaster, Clock, Box3, Sphere, Matrix3,
   BufferAttribute: BufferAttribute,
   Float32BufferAttribute: BufferAttribute,
   Uint16BufferAttribute: BufferAttribute,
@@ -570,6 +610,8 @@ function makeElement(tag){
     className:'', scrollTop:0, scrollHeight:0, selectionStart:0, selectionEnd:0,
     setSelectionRange(a,b){ this.selectionStart=a; this.selectionEnd=b; },
     appendChild(c){ this.children.push(c); return c; },
+    append(...c){ this.children.push(...c); },
+    prepend(...c){ this.children.unshift(...c); },
     removeChild(c){ const i=this.children.indexOf(c); if(i>=0) this.children.splice(i,1); return c; },
     // Recorded, not dropped — for the same reason document's are (see its note below). An element that
     // throws its listeners away makes anything driven by typing into a field untestable, and the admin
@@ -689,6 +731,9 @@ const windowStub = {
   document,
   THREE,
 };
+// The game batches its meshes and re-tiles its big boxes for drawing only. The checks here measure single,
+// named meshes, so all three steps stay off, by the same switches tools/qa/zscan.py uses in the real browser.
+windowStub.__nfNoMapMerge = windowStub.__nfNoBotMerge = windowStub.__nfNoTile = true;
 windowStub.window = windowStub;
 windowStub.self = windowStub;
 windowStub.globalThis = windowStub;

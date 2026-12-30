@@ -17,7 +17,7 @@ if os.environ.get('ONLY'): MAPS = [m for m in MAPS if m[0] in os.environ['ONLY']
 JS = r"""
 window.__zworld = function(){
   const names = {pyramidOverworld,greekOverworld,romanOverworld,islamicOverworld,mexicoOverworld,aztecOverworld,aztecMarketOverworld,
-    swedenOverworld,ladogaOverworld,fjordWorld,xiangyangWorld,linanWorld,pyramidDungeon,greekDungeon,nileWorld,hydraArena,colosseumArena,
+    swedenOverworld,ladogaOverworld,fjordWorld,xiangyangWorld,linanWorld,pyramidDungeon,nileWorld,hydraArena,colosseumArena,
     ifritArena,nileBankWorld,agesArena};
   for(const k in names) if(names[k].parent === scene) return k;
   return '?';

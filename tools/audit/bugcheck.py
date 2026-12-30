@@ -6,6 +6,9 @@ HTML="/Users/rafea/src/blockfront/index.html"; STUB="/Users/rafea/src/blockfront
 script=max(re.findall(r"<script>(.*?)</script>", pathlib.Path(HTML).read_text(), re.S), key=len)
 inner=script.rstrip()[:-len('})();')]
 def run(js):
+    # The colliders the game works out from loose scenery (solidifyMap) need real shapes, which the stub only has boxes
+    # for: only the authored ones are checked here. tools/qa (jumpscan.py, aiscan.py) looks at the rest, in a real browser.
+    js = "worldGroups().forEach(function(G){ G.userData.solidified = true; });" + js
     probe=inner+f"\nglobalThis.__r=(function(){{try{{return {{ok:true,v:(function(){{ {js} }})()}};}}catch(e){{return {{ok:false,err:String(e)}};}}}})();\n}})();"
     ctx=MiniRacer(); ctx.eval(pathlib.Path(STUB).read_text()); ctx.eval(probe)
     return json.loads(ctx.eval("JSON.stringify(globalThis.__r)"))
@@ -248,14 +251,14 @@ show("dying and respawning on every destination leaves no boss bar or stale bots
 
 print("\n=== 7. world geometry, every map ===")
 r=run("""
-  var names=['overworld','pyramidOverworld','greekOverworld','romanOverworld','islamicOverworld',
+  var names=['pyramidOverworld','greekOverworld','romanOverworld','islamicOverworld',
              'mexicoOverworld','aztecOverworld','aztecMarketOverworld','swedenOverworld','ladogaOverworld',
-             'dungeon','pyramidDungeon','greekDungeon','nileWorld','hydraArena','colosseumArena','ifritArena'];
-  var groups={overworld:overworld,pyramidOverworld:pyramidOverworld,greekOverworld:greekOverworld,
+             'pyramidDungeon','nileWorld','hydraArena','colosseumArena','ifritArena'];
+  var groups={pyramidOverworld:pyramidOverworld,greekOverworld:greekOverworld,
     romanOverworld:romanOverworld,islamicOverworld:islamicOverworld,mexicoOverworld:mexicoOverworld,
     aztecOverworld:aztecOverworld,aztecMarketOverworld:aztecMarketOverworld,swedenOverworld:swedenOverworld,
     ladogaOverworld:ladogaOverworld,
-    dungeon:dungeon,pyramidDungeon:pyramidDungeon,greekDungeon:greekDungeon,nileWorld:nileWorld,
+    pyramidDungeon:pyramidDungeon,nileWorld:nileWorld,
     hydraArena:hydraArena,colosseumArena:colosseumArena,ifritArena:ifritArena};
   var snow=[]; if(birkaSnow) birkaSnow.grp.traverse(function(o){ if(o.isMesh) snow.push(o); });
   return names.map(function(n){

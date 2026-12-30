@@ -4,7 +4,7 @@ import sys, os, json, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import Game
 G = Game(907, 510, port=9621)
-STATE = r"""JSON.stringify((()=>{ const names={pyramidOverworld,greekOverworld,romanOverworld,islamicOverworld,mexicoOverworld,aztecOverworld,aztecMarketOverworld,swedenOverworld,ladogaOverworld,fjordWorld,xiangyangWorld,linanWorld,pyramidDungeon,greekDungeon,nileWorld,hydraArena,colosseumArena,ifritArena,nileBankWorld,agesArena};
+STATE = r"""JSON.stringify((()=>{ const names={pyramidOverworld,greekOverworld,romanOverworld,islamicOverworld,mexicoOverworld,aztecOverworld,aztecMarketOverworld,swedenOverworld,ladogaOverworld,fjordWorld,xiangyangWorld,linanWorld,pyramidDungeon,nileWorld,hydraArena,colosseumArena,ifritArena,nileBankWorld,agesArena};
   let map='?'; for(const k in names) if(names[k].parent===scene){ map=k; break; }
   return {map, trip: tripDest ? tripDest.name+'/'+tripLeg+'/'+tripWave : '-', wave: waveIdx, boss: bossActive, pending, inHub, done: DESTINATIONS.filter(d=>d.legs&&d.done).map(d=>d.name).join(','),
           complete: campaignComplete, alive: bots.filter(b=>b.alive).length, banner: bannerNow()}; })())"""

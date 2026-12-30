@@ -66,8 +66,8 @@ v1.5.0 (this upload):
   replaces Yamen's chained fleet
 - The Hydra fight is new from the ground up: a great temple half sunk in a marsh at dusk, green fires down the nave,
   broken columns and fallen drums to take cover behind, and a five-headed serpent that comes up out of the pool, strikes
-  with one head at a time and goes down neck by neck. Its venom is a glob you can see in the air, with a second and a
-  half between the warning ring and the landing
+  with one head at a time and goes down neck by neck. Its venom is a glob you can see in the air, a little over a
+  second behind the warning ring
 - The first and third bosses are new models. The Sandstone Colossus is a broken pharaoh in pale carved sandstone and a
   gold mask, held together by the light in its gaps: it pulls itself up off the tomb floor, opens wider the more it is hurt and
   comes to pieces at the end. The Colosseum Champion is a beast-fighter in a full-face bronze helmet and a lion's skin
@@ -75,9 +75,29 @@ v1.5.0 (this upload):
   of gold stars, and a winged sun over the pedestal he stepped down from
 - The Great Sphinx is carved anew: a lion lying down in weathered beds of sandstone, its feet patched with old masonry,
   a calm face with the nose broken away, and a striped headcloth with a little of its paint left
+- Every enemy in Egypt is a new model, in the tomb's own sand, linen and gold: mummies with half a gilded mask left, jackal
+  guards with a real bow or a cowhide shield, scarabs that carry the sun, a scorpion whose claws and tail work. On the
+  Nile the crocodiles and hippos swim, where they used to stand on the water, and open their jaws at the rail; there are
+  three hippos now, not two, and they come from three sides
+- Rome's manticore is a new model: a scarred arena lion with a dark red mane, folded wings, and a scorpion's tail whose
+  spikes are gone after a throw and grow back
+- Rome's basilisk is a new model: a king cobra in an emperor's crown of gold rays, which slithers, spreads a wine-red
+  hood and rears before it spits. The war hounds trot, pant and bite in turn, where they used to slide on stiff legs
+- Every enemy and every boss walks properly now: feet stay where they are put down, bodies lean and turn with the stride,
+  they breathe and look about while they wait, and they draw back before they strike. The griffin, the minotaur, Medusa,
+  the wargs and the last boss used to slide about like chess pieces, and the first boss's feet went through the floor
+- Headshots count wherever a head is drawn; on the Song officers and the Xiuhcoatl Bearer they never did. Halberds strike
+  with the blade and shields are held in front of the arm
+- The Fjord's troll always comes for you: behind a mast there was a spot where he stopped and never attacked
+- The ledges on both sides of the Great Sphinx and the plinth of the valley temple are solid: enemies go round them, where
+  they used to walk through
+- The river on the last map no longer pulses between two blues
 - Rome has a brighter sky, pale at the horizon, with white clouds
 - Rome's arena has four open gates now, so it is no longer a safe place to stand, and enemies everywhere come up to
   a hiding place instead of losing the player
+- Jumping works the way it looks: anything low enough can be jumped over or landed on (crates, kerbs, benches, stair rails used
+  to be walls to the sky), a jump keeps its arc past the edge of a roof or a stair, tight corners no longer shake the
+  player, and the jump is a little higher
 - Health comes back a little slower: after 3 seconds, not 2.5
 - Fairer fights: the three bosses of the campaign fire slower and hit softer than they did, each harder than the last, and
   the waves of Greece and Rome hit softer too

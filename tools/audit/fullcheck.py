@@ -65,12 +65,7 @@ PLAYER_ENTRY = {
     "swedenOverworld": (0, 24),
     "fjordWorld": (0, 3.4),
     "xiangyangWorld": (0, 24),
-    "yamenWorld": (-16, 3.0),
 }
-# Built but never reached: startGame() drops the player straight into the pyramid
-# overworld, and enterDungeon() only ever runs with dungeonWasPyramid true.
-DEAD_WORLDS = {"overworld", "dungeon", "greekDungeon"}
-
 # Which height-zone array belongs to which map, for the ramp-corridor check. Only maps with climbable
 # watchtowers have one.
 HEIGHT_ZONES = {
@@ -94,8 +89,6 @@ def desc(b):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--maps", nargs="*", help="limit to these world names")
-    ap.add_argument("--skip-dead", action="store_true",
-                    help="skip worlds that are built but never reachable")
     args = ap.parse_args()
 
     ctx, err = build_ctx(REPO / "index.html")
@@ -350,13 +343,9 @@ def main():
     """)
 
     for name in names:
-        dead = name in DEAD_WORLDS
-        if dead and args.skip_dead:
-            continue
         r = json.loads(mfn(name, WORLD_COPLANAR_EPS, WORLD_OVERLAP_MIN, 0.0,
                           FLOAT_MIN_GAP, FLOAT_TOUCH_EPS, BIG_COPLANAR_MIN_AREA))
-        tag = "  [built but never reachable]" if dead else ""
-        print(f"\n--- {name}{tag}")
+        print(f"\n--- {name}")
         print(f"    meshes {r['meshes']}, colliders {r['colliders']}")
 
         cols = json.loads(ctx.eval(
@@ -469,9 +458,8 @@ def main():
         # has to be able to hold a rampart.
         deck_hits = json.loads(deck_fn(name, 0.45))
 
-        if not dead:
-            problems += (bool(ov) + bool(bad_spawns) + bool(r["coplanarN"])
-                         + bool(r["floatersN"]) + bool(ramp_hits) + bool(deck_hits))
+        problems += (bool(ov) + bool(bad_spawns) + bool(r["coplanarN"])
+                     + bool(r["floatersN"]) + bool(ramp_hits) + bool(deck_hits))
 
         def report(title, n, rows):
             if not n:

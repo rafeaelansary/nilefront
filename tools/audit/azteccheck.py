@@ -131,8 +131,8 @@ ok &= show("every Tenochtitlan spawn point is on open ground", run("""
   var bad=[];
   pool.forEach(function(p,i){
     var h = getTerrainHeight(p[0], p[1], undefined);
-    // 0.85 is the widest enemy radius in the game, not the player's
-    if(insideCollider(p[0], p[1], 0.85, h)) bad.push(i+' ('+p[0]+','+p[1]+')');
+    // wider than anyone posted here (the eagle knights are 0.55): the narrowest post is a lane 1.7 across
+    if(insideCollider(p[0], p[1], 0.80, h)) bad.push(i+' ('+p[0]+','+p[1]+')');
   });
   if(bad.length) throw new Error('spawns inside geometry: '+bad.join(', '));
   return pool.length+' spawn points, all clear';

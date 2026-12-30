@@ -3,7 +3,7 @@
 
 Drives the real functions, in order, the way chinacheck.py drives a trip:
 
-    gate locked -> China walked -> the Yamen Admiral falls -> straight into the
+    gate locked -> China walked -> the Palace Marshal falls -> straight into the
     arena -> the boss is already there -> it falls -> the Nile bank -> nothing
     left to sell
 
@@ -124,12 +124,9 @@ ok &= show("the fight is in its own arena, and both spawn points are clear", run
          CLEAR + ' units open around the fight';
 """))
 
-# Four ages, and every minion name in them has to resolve to a real model. A typo here would not throw --
-# makeVoxelBot falls through to the default grunt -- so the Old Kingdom would quietly send soldiers.
+# Four ages, and every minion name in them has to resolve to a real model.
 ok &= show("all four ages carry a hazard and minions that resolve", run("""
   if(AGES_PHASES.length !== 4) throw new Error(AGES_PHASES.length + ' ages, expected 4');
-  var dflt = 0;
-  (function(){ var g = makeVoxelBot(0x808080,'knife',null); g.traverse(function(o){ if(o.isMesh) dflt++; }); })();
   var lines = [];
   AGES_PHASES.forEach(function(A, i){
     ['wake','cry','call'].forEach(function(k){
@@ -141,11 +138,7 @@ ok &= show("all four ages carry a hazard and minions that resolve", run("""
     A.minions.forEach(function(mn){
       if(mn.wt !== 'knife' && mn.wt !== 'pistol' && mn.wt !== 'javelin')
         throw new Error(mn.skin + ' carries an unknown weapon ' + mn.wt);
-      var n = 0, g = makeVoxelBot(0x808080, mn.wt, mn.skin);
-      g.traverse(function(o){ if(o.isMesh) n++; });
-      // resolves either through a SKINS config or through makeVoxelBot's own dispatch to a builder
-      if(!SKINS[mn.skin] && n === dflt)
-        throw new Error('minion skin "' + mn.skin + '" resolves to the default grunt');
+      if(!BUILDERS[mn.skin]) throw new Error('nothing builds the minion "' + mn.skin + '"');
     });
     lines.push(A.minions.map(function(m){ return m.skin; }).join('+'));
   });
@@ -159,18 +152,18 @@ ok &= show("all four ages carry a hazard and minions that resolve", run("""
 
 # The express route. Clearing the road that completes the set must go straight into the arena rather than home
 # to a hub -- and clearing a road while others are still unwalked must still go home, or the finale fires early.
-ok &= show("killing the Yamen Admiral goes straight to the final boss", run("""
+ok &= show("killing the Palace Marshal goes straight to the final boss", run("""
   gameStarted = true;
   var roads = DESTINATIONS.filter(function(d){ return d.legs; });
   var china = DESTINATIONS.find(function(d){ return d.name === FINAL_ROAD; });
   roads.forEach(function(d){ d.done = false; });
   campaignComplete = false;
-  // standing on China's last leg, the Admiral just down -- which is what advanceTripLeg() is called for
+  // standing on China's last leg, the Marshal just down -- which is what advanceTripLeg() is called for
   tripDest = {name:china.name, legs:china.legs};
   tripLeg = china.legs.length - 1; tripCleared = false;
   advanceTripLeg();
   if(pending !== 'agesgate')
-    throw new Error('the Admiral fell and it armed "' + pending + '", expected agesgate');
+    throw new Error('the Marshal fell and it armed "' + pending + '", expected agesgate');
   travelTo(FINAL_TRIP);
   if(!bossActive) throw new Error('the express route did not start the fight');
   if(bots.filter(function(o){ return o.boss && o.alive; })[0].skin !== 'ages')
@@ -192,7 +185,7 @@ ok &= show("killing the Yamen Admiral goes straight to the final boss", run("""
   if(pending !== 'triphome')
     throw new Error('a side-road after the ending armed "' + pending + '" and hauled the player back in');
   campaignComplete = false;
-  return 'Admiral -> agesgate -> the fight; ' + side.name + ' -> triphome, before and after the ending';
+  return 'Marshal -> agesgate -> the fight; ' + side.name + ' -> triphome, before and after the ending';
 """))
 
 # The ending itself. Driven through the same two functions the trip machinery uses, rather than simulated
@@ -264,27 +257,29 @@ ok &= show("the river is blue, and nothing warm is lighting it", run("""
   return 'water rgb(' + c.r + ',' + c.g + ',' + c.b + '), hemi/fill/ambient all cool-side';
 """))
 
-# The flicker. distantGround is a 700-unit plane pinned at y=-0.04 and the ripple sweep bobs every water
-# surface +/-0.03, so this river's surface crosses that plane twice a cycle no matter where it rests -- the
-# green/blue alternation that was reported. Two things keep it invisible, and both are asserted here because
-# the geometry audit cannot see either: distantGround lives on the scene, not in the map group.
+# The flicker. distantGround is a sheet that lies at y=-0.04 on most maps, and the ripple sweep bobs every water
+# surface +/-0.03, so a river that rests there comes up through the sheet and goes under it again twice a cycle.
+# Painting the sheet the river's colour was not enough: lit, the river is much the brighter of the two, and it pulsed
+# between two blues. So on this map the sheet lies well below the river, and the river runs out past the fog on every
+# side. Asserted here because the geometry audit cannot see either: distantGround is on the scene, not in the map group.
 ok &= show("the river cannot flicker against the far plane or the shore", run("""
   gameStarted = true;
   enterNileBankHub('t');
   var w = nileBankWorld.userData.water;
-  function hexOf(v){ return (v && typeof v.getHex === 'function') ? v.getHex() : v; }
-  // 1. the plane it crosses is the same colour, so whichever wins the depth test looks identical
-  if(hexOf(distantGround.material.color) !== hexOf(w.material.color))
-    throw new Error('the far plane is #' + hexOf(distantGround.material.color).toString(16) +
-                    ' but the river is #' + hexOf(w.material.color).toString(16) + ' -- it will flicker');
-  // 2. the whole bob stays under the bank's top face, so it can never fight the sand at the shore
   var RIPPLE = 0.03, halfH = 0.6;   // the sweep's amplitude, and half the water box's height
   var base = w.userData.baseY;
   if(base === undefined) throw new Error('the river has no baseY, so the ripple sweep will bob it from 0.22');
   var top = base + halfH;
+  // 1. the far plane stays clear below the river, however low that ripples
+  if(!(distantGround.position.y < top - RIPPLE - 0.2))
+    throw new Error('the far plane lies at ' + distantGround.position.y + ' and the river ripples down to ' + (top-RIPPLE).toFixed(3) + ' -- it will flicker');
+  // and the river reaches past the fog all round, or the plane would show as a second, lower water
+  var g = w.geometry.parameters, reach = Math.min(g.width/2 - Math.abs(w.position.x), g.depth/2 - Math.abs(w.position.z)) - playClamp;
+  if(!(reach > 150)) throw new Error('the river ends ' + reach.toFixed(0) + ' past where the player can stand');
+  // 2. the whole bob stays under the bank's top face, so it can never fight the sand at the shore
   if(!(top + RIPPLE < 0))
     throw new Error('the river tops out at ' + (top+RIPPLE).toFixed(3) + ', at or above the bank at 0');
-  return 'far plane matches the river; surface rides ' + (top-RIPPLE).toFixed(3) +
+  return 'far plane at ' + distantGround.position.y + ', clear below the river; surface rides ' + (top-RIPPLE).toFixed(3) +
          ' to ' + (top+RIPPLE).toFixed(3) + ', all of it under the bank';
 """))
 

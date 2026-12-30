@@ -68,9 +68,6 @@ globalThis.__tenochtitlanSpawns = (typeof TENOCH_WEST!=='undefined' && typeof TE
 globalThis.__birkaSpawns = (typeof SWEDEN_WEST!=='undefined' && typeof SWEDEN_EAST!=='undefined')
   ? SWEDEN_WEST.concat(SWEDEN_EAST).concat(typeof SWEDEN_SOUTH!=='undefined' ? SWEDEN_SOUTH : []) : null;
 globalThis.__builders = {
-  // Not a model builder: the game's only InstancedMesh, exported so instancecheck.py can
-  // measure one wall on its own and prove the stub still sees per-instance transforms.
-  brickWall: typeof brickWall==='function' ? brickWall : null,
   makeVoxelBot: typeof makeVoxelBot==='function' ? makeVoxelBot : null,
   makeMinotaur: typeof makeMinotaur==='function' ? makeMinotaur : null,
   makeGriffin: typeof makeGriffin==='function' ? makeGriffin : null,
@@ -106,7 +103,6 @@ globalThis.__builders = {
   makeJackal: typeof makeJackal==='function' ? makeJackal : null,
   makeScarab: typeof makeScarab==='function' ? makeScarab : null,
   makeScorpion: typeof makeScorpion==='function' ? makeScorpion : null,
-  makeShabti: typeof makeShabti==='function' ? makeShabti : null,
   makeHippo: typeof makeHippo==='function' ? makeHippo : null,
   makeCrocodile: typeof makeCrocodile==='function' ? makeCrocodile : null,
   makeWarHoundPack: typeof makeWarHoundPack==='function' ? makeWarHoundPack : null,
@@ -128,7 +124,7 @@ globalThis.__builders = {
   makeSongFireLance: typeof makeSongFireLance==='function' ? makeSongFireLance : null,
   makeSongMarine: typeof makeSongMarine==='function' ? makeSongMarine : null,
   makeSongCommander: typeof makeSongCommander==='function' ? makeSongCommander : null,
-  makeYamenAdmiral: typeof makeYamenAdmiral==='function' ? makeYamenAdmiral : null,
+  makePalaceMarshal: typeof makePalaceMarshal==='function' ? makePalaceMarshal : null,
   makeDaneAxe: typeof makeDaneAxe==='function' ? makeDaneAxe : null,
   makeHunnishBow: typeof makeHunnishBow==='function' ? makeHunnishBow : null,
   makeThrowingSeax: typeof makeThrowingSeax==='function' ? makeThrowingSeax : null,
@@ -169,8 +165,7 @@ globalThis.__world = {
 // activeHeightZones — the two have to be read as a pair, because a collider's roofY only means
 // anything against the zones that say where its roof actually is.
 globalThis.__worlds = {};
-[['overworld','colliders','heightZonesOriginal'],
- ['pyramidOverworld','pyramidColliders','heightZonesPyramid'],
+[['pyramidOverworld','pyramidColliders','heightZonesPyramid'],
  ['greekOverworld','greekColliders','heightZonesGreek'],
  ['romanOverworld','romanColliders','heightZonesRoman'],
  ['islamicOverworld','islamicColliders','heightZonesIslamic'],
@@ -181,10 +176,8 @@ globalThis.__worlds = {};
  ['ladogaOverworld','ladogaColliders','heightZonesLadoga'],
  ['fjordWorld','fjordColliders','heightZonesFjord'],
  ['xiangyangWorld','xiangyangColliders','heightZonesXiangyang'],
- ['yamenWorld','yamenColliders','heightZonesYamen'],
- ['dungeon','dungeonColliders','heightZonesNone'],
+ ['linanWorld','linanColliders','heightZonesLinan'],
  ['pyramidDungeon','pyramidDungeonColliders','heightZonesNone'],
- ['greekDungeon','greekDungeonColliders','heightZonesNone'],
  ['nileWorld','nileColliders','heightZonesNone'],
  ['hydraArena','hydraColliders','heightZonesNone'],
  ['colosseumArena','colosseumColliders','heightZonesNone'],
@@ -223,10 +216,7 @@ globalThis.__loadouts = {};
 # (builder, how it is invoked, spawn scale, arena floor top y)
 # Scales and floor tops are read off spawnBossFight()/spawnWave() and the arena builders.
 ACTORS = [
-    ("makeVoxelBot", "b=>b(0x808080,'pistol',null)",        1.00, 0.00, "grunt (town/pyramid)"),
-    # The final boss. Not its own builder: it is a SKINS entry driven through makeVoxelBot, the way ammit is,
-    # so what the audit measures here is that skin's flag combination (colossus face, cracks, goldTrim, bossgun).
-    ("makeVoxelBot", "b=>b(0x2b2f4a,'pistol','ages')",      1.85, 0.00, "Sum of Ages (FINAL)"),
+    ("makeVoxelBot", "b=>b('ages')",                        1.85, 0.00, "Sum of Ages (FINAL)"),
     ("makeColossus", "b=>b()",                              3.10, 0.00, "Colossus  (Boss I)"),
     ("makeHydra",    "b=>b()",                              2.20, 0.00, "Hydra     (Boss II)"),
     ("makeChampion", "b=>b()",                              2.30, 0.00, "Champion  (Boss III)"),
@@ -235,17 +225,16 @@ ACTORS = [
     ("makeJackal",   "b=>b()",                              1.00, 0.00, "Jackal"),
     ("makeScarab",   "b=>b()",                              0.85, 0.00, "Scarab swarm"),
     ("makeScorpion", "b=>b()",                              1.30, 0.00, "Scorpion stalker"),
-    ("makeShabti",   "b=>b()",                              0.55, 0.00, "Shabti whelp"),
     ("makeHippo",    "b=>b()",                              1.30, 0.00, "Hippo"),
     ("makeCrocodile","b=>b()",                              1.00, 0.00, "Crocodile"),
     ("makeMinotaur", "b=>b()",                              1.00, 0.00, "Minotaur"),
     ("makeGriffin",  "b=>b()",                              1.00, 0.00, "Griffin"),
-    ("makeMedusa",   "b=>b()",                              1.25, 0.00, "Medusa (wave-6 elite)"),
+    ("makeMedusa",   "b=>b()",                              1.00, 0.00, "Medusa"),
     ("makeTiger",    "b=>b()",                              1.15, 0.00, "Tiger (Champion add)"),
-    # Roman-era regular roster. All three spawn through spawnBot() with no opts.scale, so they run at 1.0.
+    # Roman-era regular roster. The basilisk spawns at 1.35, the others at 1.0.
     ("makeWarHoundPack","b=>b()",                           1.00, 0.00, "War hound pack"),
     ("makeManticore","b=>b()",                              1.00, 0.00, "Manticore"),
-    ("makeBasilisk", "b=>b()",                              1.00, 0.00, "Basilisk"),
+    ("makeBasilisk", "b=>b()",                              1.35, 0.00, "Basilisk"),
     # La Venta roster (Olmec Mexico). All four spawn at 1.0 except the golem, which is scaled up.
     ("makeSwampStalker","b=>b()",                           1.00, 0.00, "Swamp Stalker"),
     ("makeWereJaguar","b=>b()",                             1.00, 0.00, "Were-Jaguar"),
@@ -269,9 +258,9 @@ ACTORS = [
     ("makeSongCrossbowman", "b=>b()",                        1.00, 0.00, "Song Crossbowman"),
     ("makeSongGuard",       "b=>b()",                        1.05, 0.00, "Song Guard (armoured elite)"),
     ("makeSongFireLance",   "b=>b()",                        1.00, 0.00, "Song Fire-Lance trooper"),
-    ("makeSongMarine",      "b=>b()",                        1.00, 0.00, "Song Marine (Yamen)"),
+    ("makeSongMarine",      "b=>b()",                        1.00, 0.00, "Song Marine (Lin'an)"),
     ("makeSongCommander",   "b=>b()",                        1.55, 0.00, "Song Siege Commander (Xiangyang boss)"),
-    ("makeYamenAdmiral",    "b=>b()",                        1.60, 0.00, "Yamen Admiral (China finale boss)"),
+    ("makePalaceMarshal",   "b=>b()",                        1.60, 0.00, "Palace Marshal (Lin'an boss)"),
 ]
 
 TOLERANCE = 0.02  # a model may sit at most this far above/below its floor

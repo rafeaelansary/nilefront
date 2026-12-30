@@ -3,7 +3,8 @@ moved to the far side of the map for 12 s, so every enemy has to find them twice
 half second and flagged for: walking in place (legs going, body not moving), frozen (standing still out of
 reach, not a posted guard or a boss), inside scenery, floating or sunk, out of the map, never attacking at all.
 Every hit on the player is checked for melee landing from too far away, and for damage arriving while a wall
-stands between the attacker and the player. python3 tools/qa/aiscan.py [OUT.json]     ONLY=giza,linan picks"""
+stands between the attacker and the player. python3 tools/qa/aiscan.py [OUT.json]     ONLY=giza,linan picks,
+PART=0/4 splits the stages so four can run side by side, PORT= is needed to scan two builds at once"""
 import sys, os, json, time, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import Game
@@ -58,7 +59,7 @@ window.__aiSample = function(){
     const p = b.mesh.position, gy = getTerrainHeight(p.x, p.z, b.groundY||0), r = b.radius || 0.55*(b.scale||1);
     const c = new THREE.Vector3(p.x, (b.groundY||0) + (b.boss ? 2.9 : 1.2), p.z), dir = camera.position.clone().sub(c), L = dir.length(); dir.normalize();
     const h = firstHit(c, dir, L+1, b.mesh), los = !h || !!h.bot || h.dist >= L - 1.2;
-    out.push({id: b.__id, skin: b.skin, wt: b.weaponType, boss: !!b.boss, hold: !!b.hold, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2),
+    out.push({id: b.__id, skin: b.skin, wt: b.weaponType, boss: !!b.boss, hold: !!b.hold || b.waitT > 0, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2),
       mv: b.moving||0, gy: +gy.toFixed(2), hov: b.mesh.userData.hoverBase !== undefined, los,
       inC: insideCollider(p.x, p.z, Math.max(0.05, r*0.45), b.groundY||0), d: +Math.hypot(camera.position.x-p.x, camera.position.z-p.z).toFixed(2),
       nan: !isFinite(p.x+p.y+p.z), oob: !inNileArea && (p.x < B.x1-1 || p.x > B.x2+1 || p.z < B.z1-1 || p.z > B.z2+1)});
@@ -76,7 +77,8 @@ window.__aiFar = function(){
   if(best){ camera.position.set(best[0], best[1]+1.7, best[2]); playerHeight = best[1]; vel.set(0,0,0); }
   return JSON.stringify(best);
 };0"""
-G = Game(907, 510, port=9681)
+part, parts = [int(v) for v in os.environ.get('PART', '0/1').split('/')]
+G = Game(907, 510, port=int(os.environ.get('PORT', '9681')) + part)   # two runs on one port would drive the same page
 report = {}
 try:
     nw = G.g("WAVES.length")
@@ -87,7 +89,7 @@ try:
             stages += ["chatRun('/tp %s %d %d')" % (d['name'], li+1, w+1) for w in range(l['w'])]
             if l['boss']: stages.append("chatRun('/tp %s %d boss')" % (d['name'], li+1))
     if os.environ.get('ONLY'): stages = [s for s in stages if any(k in s for k in os.environ['ONLY'].split(','))]
-    for st in stages:
+    for st in stages[part::parts]:
         n0 = len(G.p.errors)
         G.g("%s; if(typeof closeChat==='function') closeChat(); godMode = true; tutStep = -1; 0" % st)
         G.g(PROBE)
@@ -124,7 +126,7 @@ try:
             if flo >= 2: f = [s for k, s in seq if not s['hov'] and abs(s['y']-s['gy']) > 0.35][0]; issues.append('%s off the ground (y %.2f vs ground %.2f) in %d samples' % (who, f['y'], f['gy'], flo))
             if oob: issues.append('%s out of the map in %d samples' % (who, oob))
             if nan: issues.append('%s NaN position' % who)
-            if len(seq) >= 30 and hits == 0 and fired == 0 and not s0['hold']:
+            if sum(not s['hold'] for k, s in seq) >= 40 and hits == 0 and fired == 0:   # (a wave's later ones hold back at first: waitT)
                 issues.append('%s never attacked in %.0fs (closest %.1f m)' % (who, len(seq)*0.5, min(s['d'] for k, s in seq)))
         melee_far = [d for d in dmg if d.get('kind') == 'melee' and not d['boss'] and d['h'] - d['r'] > 2.2]
         blocked = [d for d in dmg if d.get('blocked')]

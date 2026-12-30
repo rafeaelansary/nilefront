@@ -14,9 +14,10 @@ websocket-client`). Build first: `python3 tools/portal/build_portal.py` (and `--
 | `continue.py` | reach a checkpoint, reload, press CONTINUE: lands there with no intro and no era card |
 | `intro_skip.py` | cut the swoop from the title short with a key (or a touch with `PHONE=1`): HUD, weapon and FOV land |
 | `zscan.py [OUT.json] [grid]` | overlapping surfaces (z-fighting) on every map, each pair named by the source lines that built it |
+| `jumpscan.py [OUT.json]` | jumping on every map: low things that block a jump, lurches, throws, ground with no way back, ways out of the map. `V=1` lists the places, `PART=0/3` splits it |
 | `zsum.py OUT.json` | zscan's report grouped by those source lines: one helper can cause dozens of overlaps |
 | `texscan.py [OUT.json]` | stretched textures: faces whose texels come out lopsided or oversized in the world |
-| `aiscan.py [OUT.json]` | enemy AI on every stage: walking in place, frozen out of reach, inside scenery, off the ground, out of the map, never attacking, melee landing from too far, hits through walls (player stands 12 s, then moves to the far side) |
+| `aiscan.py [OUT.json]` | enemy AI on every stage: walking in place, frozen out of reach, inside scenery, off the ground, out of the map, never attacking, melee landing from too far, hits through walls (player stands 12 s, then moves to the far side). `PART=0/4` splits the stages so four can run side by side, `PORT=` keeps two builds apart |
 
 `maps.py` lists the places the scanners visit and the game call that gets there.
 | `perf.py W H DPR` | median / p95 / worst frame time and draw calls on every map (`ONLY=giza\ w1,tomb` for some) |

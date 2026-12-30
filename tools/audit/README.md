@@ -7,8 +7,8 @@ Headless checks for `index.html`. No browser, no build step.
 
 Executes the game's whole inline `<script>` body inside py_mini_racer against a
 stubbed THREE.js + DOM (`three_stub.js`), then reads back real world-space
-bounding boxes. The stub is faithful enough that all six overworlds, both
-dungeons and all four arenas build without error.
+bounding boxes. The stub is faithful enough that every map and every
+arena builds without error.
 
 ## Checks
 
@@ -26,20 +26,6 @@ and reports the worst case. Map builders randomise too, which is why
 `nileWorld`'s near-coplanar count moves by a couple between runs.
 
 Exit code is 0 only when every check passes.
-
-## instancecheck.py
-
-Guards the one thing the stub cannot fake by accident: `brickWall()` is the
-game's only `InstancedMesh`, and it places every brick with `setMatrixAt()`. A
-stub that drops those transforms measures the whole wall as ONE brick at the
-wall's centre — mid-air — so every wall reads as floating scenery, and anything
-resting on a wall loses its support and reads as floating too. That was worth
-160 phantom faults in `overworld` on its own.
-
-    python3 tools/audit/instancecheck.py
-
-Builds three walls (plain, smaller, and turned 45°) and asserts each measures at
-its true extent with its base on the ground.
 
 ## Adding a model
 

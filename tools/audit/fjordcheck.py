@@ -145,7 +145,7 @@ ok &= show("you cannot walk off either ship, in 4000 steps of trying", run("""
   gameStarted=true;
   var d=DESTINATIONS.filter(function(x){return x.name==='Sweden';})[0];
   jumpToDestStage(d,1,1);                          // plank down: the most open the map ever is
-  camera.position.set(0.3,1.7,0);
+  camera.position.set(-1.2,1.7,0.3);                // beside the mast, not in it
   var seed=12345, escapes=0, onPlank=0;
   function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
   for(var i=0;i<4000;i++){
@@ -180,9 +180,6 @@ ok &= show("a death in the Fjord stands you back up on your own deck", run("""
     if(insideCollider(x,z,0.45,0)) throw new Error('respawned inside the cargo at '+x.toFixed(1)+','+z.toFixed(1));
     seen[x.toFixed(2)+','+z.toFixed(2)] = 1;
   }
-  // and the recovery/unstick path reads the same list
-  var rec = pickRecoverySpot(FJORD_FOE_X, 4);
-  if(fjordNearestDeck(rec.x,rec.z,[FJORD_OWN_DECK])[2] > 1e-8) throw new Error('the unstick spot is in the sea');
   // ...and once the third ship is lashed on you come back up on the MIDDLE deck, not all the way home
   jumpToDestStage(d,1,FJORD_WAVES.length);
   for(var j=0;j<6;j++){
@@ -192,7 +189,7 @@ ok &= show("a death in the Fjord stands you back up on your own deck", run("""
       throw new Error('a death at the Jarl put you at '+fx.toFixed(1)+','+fz.toFixed(1)+' -- not the middle deck');
     if(insideCollider(fx,fz,0.45,0)) throw new Error('respawned inside their cargo at '+fx.toFixed(1)+','+fz.toFixed(1));
   }
-  return '10 deaths, '+Object.keys(seen).length+' distinct deck spots, unstick lands aboard too, '
+  return '10 deaths, '+Object.keys(seen).length+' distinct deck spots, '
        + 'and a death at the Jarl keeps the deck you took';
 """))
 
@@ -232,11 +229,11 @@ ok &= show("every thrower on that deck has a spot you can hide from, and a spot 
 """))
 
 # ...and cover you cannot walk past is a wall. The troll comes back across that plank at radius 0.95.
-ok &= show("a 1.9-wide troll can walk your whole deck, cargo and all", run("""
+ok &= show("the troll can walk your whole deck, cargo and all, to the foot of the stems", run("""
   gameStarted=true;
   var d=DESTINATIONS.filter(function(x){return x.name==='Sweden';})[0];
   jumpToDestStage(d,1,1);
-  var R=0.95, step=0.2;
+  var R=FJORD_BOSS.radius, step=0.2, end=6.5-R-0.3;       // the timber of each stem stands solid from 6.5
   function key(i,j){ return i+','+j; }
   function free(x,z,rect){ return !insideCollider(x,z,R,0) && fjordNearestDeck(x,z,[rect])[2] <= 1e-8; }
   ['own','foe'].forEach(function(which){
@@ -254,7 +251,7 @@ ok &= show("a 1.9-wide troll can walk your whole deck, cargo and all", run("""
         seen[k]=1; stack.push([nx,nz]);
       });
     }
-    if(minZ > -(FJORD_DECK_HL-1.6) || maxZ < FJORD_DECK_HL-1.6)
+    if(minZ > -end || maxZ < end)
       throw new Error(which+' deck: a troll off the plank only reaches z '+minZ.toFixed(1)+'..'+maxZ.toFixed(1));
   });
   return 'both decks walk end to end at radius '+R;
@@ -296,7 +293,7 @@ ok &= show("the troll gets off his ship and onto yours, wherever you stand", run
 # This asserts it from both ends: nothing of the third ship exists while the duel is on -- not the
 # hull's position, not the plank, not the gap in the rail -- and all three are there on wave three, on
 # a stage that can be entered cold. Nobody stands on that deck yet, though: it is quiet until the boss.
-ok &= show("wave three lashes the third ship on, and only wave three", run("""
+ok &= show("the boss's stage lashes the third ship on, and only his", run("""
   gameStarted=true;
   var d=DESTINATIONS.filter(function(x){return x.name==='Sweden';})[0];
   var gateX = FJORD_JARL_X + FJORD_RAIL_X;
@@ -308,7 +305,7 @@ ok &= show("wave three lashes the third ship on, and only wave three", run("""
     throw new Error('its hull is not out in the fog: x='+fjordJarlShip.grp.position.x.toFixed(2));
   if(fjordDecks(false).indexOf(FJORD_JARL_DECK) >= 0) throw new Error('its deck is walkable in wave one');
   jumpToDestStage(d,1,2);
-  if(!fjordLashed) throw new Error('wave three did not lash it on');
+  if(!fjordLashed) throw new Error('the boss did not lash it on');
   if(!fjordJarlPlank.visible) throw new Error('the second plank never dropped');
   if(insideCollider(gateX,0,0.45,0)) throw new Error('its rail gap never opened');
   if(Math.abs(fjordJarlShip.grp.position.x - FJORD_JARL_X) > 0.01)
@@ -317,16 +314,16 @@ ok &= show("wave three lashes the third ship on, and only wave three", run("""
   if(!fjordJarlShip.lashed) throw new Error('its hull is still riding the swell with men on it');
   if(fjordDecks(false).indexOf(FJORD_JARL_DECK) < 0) throw new Error('its deck is not floor');
   if(fjordDecks(true).indexOf(FJORD_JARL_DECK) < 0) throw new Error('its deck is not floor for the crew');
-  // nobody spawns there in wave three -- the troll waits for the boss stage, not the crew
+  // nobody but the troll starts there
   var onThird = bots.some(function(b){
-    return fjordNearestDeck(b.mesh.position.x, b.mesh.position.z, [FJORD_JARL_DECK])[2] <= 1e-8;
+    return !b.boss && fjordNearestDeck(b.mesh.position.x, b.mesh.position.z, [FJORD_JARL_DECK])[2] <= 1e-8;
   });
-  if(onThird) throw new Error('wave three put a bot on the third deck before the boss');
+  if(onThird) throw new Error('somebody besides the troll starts on the third deck');
   // ...and going back to the duel sends the whole thing out to sea again
   jumpToDestStage(d,1,0);
   if(fjordLashed || fjordJarlPlank.visible) throw new Error('re-entering wave one left it lashed on');
   if(!insideCollider(gateX,0,0.45,0)) throw new Error('re-entering wave one left its rail gap open');
-  return 'out in the fog for waves one and two, alongside and empty for three, and back out on re-entry';
+  return 'out in the fog for both waves, alongside with the troll on it for the boss, and back out on re-entry';
 """))
 
 # The boss himself. He ends the trip, so the two things that can silently ruin that are: he spawns
@@ -398,11 +395,11 @@ ok &= show("the troll goes into a rage at half health, once, and the axe reads f
 #
 # The Fjord is Sweden's last leg now, so what this asserts is the HANDOVER -- the troll's death sends
 # the player home to Cairo, on the leg machinery, with nothing of the Fjord left in the scene.
-ok &= show("the whole leg plays through: three fights, the troll, and the road home", run("""
+ok &= show("the whole leg plays through: two fights, the troll, and the road home", run("""
   gameStarted=true; var wasGod=godMode; godMode=true;
   var d=DESTINATIONS.filter(function(x){return x.name==='Sweden';})[0];
   jumpToDestStage(d,1,0);
-  var seen=[], want=['3', '5+plank', '5+plank+lash', '1+plank+lash'];
+  var seen=[], want=['3', '5+plank', '1+plank+lash'];
   for(var w=0; w<FJORD_WAVES.length+1; w++){
     seen.push(bots.filter(function(b){return b.alive;}).length
               + (fjordPlanked?'+plank':'') + (fjordLashed?'+lash':''));

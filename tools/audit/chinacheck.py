@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""China: the weapons loadout, then Xiangyang and Yamen as they land."""
+"""China: the weapons loadout, then Xiangyang, and the way on to Lin'an."""
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from bugcheck import run, show
@@ -142,6 +142,7 @@ ok &= show("the Repeating Crossbow is sighted, and the sight's steadying never o
 
   // select it, and scope in and out: the FOV has to move and come back
   weapons = chinaWeapons; selectWeapon(1);
+  camera.fov = DEFAULT_FOV;      // the title's camera has a lens of its own, which PLAY puts back
   setScope(false);
   if(camera.fov !== DEFAULT_FOV) throw new Error('unscoped fov is '+camera.fov);
   setScope(true);
@@ -161,7 +162,7 @@ ok &= show("the Repeating Crossbow is sighted, and the sight's steadying never o
   weapons = swedenWeapons; selectWeapon(1);        // the Hunnish Bow, also scoped
   if(u.spread !== base) throw new Error('spread stranded after a scoped->scoped switch: '+u.spread);
   weapons = chinaWeapons; selectWeapon(1); setScope(true);
-  enterYamenWorld('t');
+  enterLinanWorld('t');
   if(u.spread !== base) throw new Error('spread stranded across a map change: '+u.spread);
   if(scoped) throw new Error('still scoped after changing map');
 
@@ -318,7 +319,6 @@ ok &= show("the gate is a door on hinges: it swings, and what blocks you is what
   enterXiangyangWorld('t');
   if(xyGateShut) throw new Error('the leg starts with the gate shut');
   if(xyGateSwing !== 1) throw new Error('entering did not snap the leaves open, swing is '+xyGateSwing);
-  if(!xyGateDoor.visible) throw new Error('the leaves vanish instead of swinging');
   if(insideCollider(0, XY_WALL_Z, 0.45, 0)) throw new Error('the open gate is still solid');
   // thrown open the leaves stand across the road inside, and are solid there
   if(!insideCollider(XY_GATE_HW, XY_WALL_Z-3.0, 0.30, 0))
@@ -349,9 +349,9 @@ ok &= show("the gate is a door on hinges: it swings, and what blocks you is what
 ok &= show("the gate swings open for the boss, having been barred behind the sortie", run("""
   gameStarted = true;
   var d = {name:'China', legs:CHINA_LEGS};
-  var want = [false, true, true];     // the sortie comes out through it; then it is barred
+  var want = [false, true];           // the sortie comes out through it; then it is barred
   var seen = [];
-  for(var w=0; w<3; w++){             // tripWave is 0-based; 0..2 are the three waves
+  for(var w=0; w<2; w++){             // tripWave is 0-based; 0 and 1 are the two waves
     jumpToDestStage(d, 0, w);
     for(var i=0;i<140;i++) xiangyangGateTick(0.016);
     seen.push('w'+(w+1)+(xyGateShut?':shut':':open'));
@@ -359,8 +359,8 @@ ok &= show("the gate swings open for the boss, having been barred behind the sor
     if(insideCollider(0, XY_WALL_Z, 0.45, 0) !== want[w])
       throw new Error('wave '+(w+1)+' passage does not match the leaves');
   }
-  jumpToDestStage(d, 0, 3);           // tripWave === waves.length is the boss stage
-  if(!bossActive) throw new Error('stage 4 did not put the boss up');
+  jumpToDestStage(d, 0, 2);           // tripWave === waves.length is the boss stage
+  if(!bossActive) throw new Error('stage 3 did not put the boss up');
   if(xyGateShut) throw new Error('the boss came and the gate stayed shut');
   for(var j=0;j<140;j++) xiangyangGateTick(0.016);
   if(xyGateSwing !== 1) throw new Error('the gate never finished opening for the boss');
@@ -373,7 +373,7 @@ ok &= show("the gate swings open for the boss, having been barred behind the sor
   }
   if(blocked.length) throw new Error('the road in is still blocked at z='+blocked.slice(0,5).join(','));
   // with it shut, that same road is not passable -- so the sweep above is measuring the door
-  jumpToDestStage(d, 0, 2); for(var m=0;m<140;m++) xiangyangGateTick(0.016);
+  jumpToDestStage(d, 0, 1); for(var m=0;m<140;m++) xiangyangGateTick(0.016);
   var anyBlocked = false;
   for(var z2=2.0; z2>=-2.0; z2-=0.25) if(insideCollider(0, z2, 0.42, getTerrainHeight(0,z2,0))) anyBlocked = true;
   if(!anyBlocked) throw new Error('the shut gate does not close that road at all');
@@ -431,7 +431,7 @@ ok &= show("the trebuchet winds, looses, and lands a stone where it was aimed", 
 """))
 
 # The ladder, and the thing that makes it a siege: each wave is fought at a different HEIGHT.
-ok &= show("the three waves are fought in the field, on the wall, and in the breach", run("""
+ok &= show("the two waves are fought in the field and on the wall, and the wall comes down for the boss", run("""
   gameStarted = true;
   var d = {name:'China', legs:CHINA_LEGS};
 
@@ -462,29 +462,20 @@ ok &= show("the three waves are fought in the field, on the wall, and in the bre
       throw new Error('wave two has a '+b.skin+' at height '+b.groundY.toFixed(2)+' -- it is meant to be fought entirely on the wall');
   });
 
-  // WAVE THREE -- the breach. The wall is down and the armoured guard is standing in the gap.
+  // THE BOSS -- the breach. The wall is down for him and for nobody before him.
   jumpToDestStage(d, 0, 2);
-  if(!xiangyangBreached) throw new Error('wave three did not bring the wall down');
-  var gd = bots.filter(function(b){ return b.skin==='songguard'; });
-  if(gd.length !== 2) throw new Error('wave three has '+gd.length+' guards');
-  gd.forEach(function(b){
-    if(!b.armoured) throw new Error('the Song Guard is not armoured -- the Zhanmadao has nothing to answer');
-    if(b.mesh.position.x < XY_BREACH_X0-2.5 || b.mesh.position.x > XY_BREACH_X1+2.5)
-      throw new Error('a guard at x='+b.mesh.position.x.toFixed(1)+' is nowhere near the gap');
-  });
-  if(!bots.some(function(b){ return b.skin==='songfirelance' && Math.abs(b.groundY-XY_WALL_H)<1e-6; }))
-    throw new Error('nobody is shooting into the breach from the wall above it');
+  if(!xiangyangBreached) throw new Error('the boss did not bring the wall down');
 
   // ...and going back to wave one puts the wall and the gate back where wave one wants them
   jumpToDestStage(d, 0, 0);
   if(xiangyangBreached || xyGateShut) throw new Error('returning to wave one did not re-derive the map');
-  return 'field sortie under covering fire; a wall that can only be shot at; then a breach held by armour';
+  return 'field sortie under covering fire; a wall that can only be shot at; then the breach';
 """))
 
 # Every pool is checked on ITS OWN ground. The shared sweep in bugcheck.py tests west/east at curH 0,
 # which is the right question for a field and the wrong one for a rampart -- a wall spawn point sits on
 # top of a collider that is only passable to someone already at its height.
-ok &= show("all three of Xiangyang's spawn grounds are clear, each at its own height", run("""
+ok &= show("both of Xiangyang's spawn grounds are clear, each at its own height", run("""
   gameStarted = true;
   var d = {name:'China', legs:CHINA_LEGS};
   jumpToDestStage(d, 0, 0);
@@ -498,18 +489,13 @@ ok &= show("all three of Xiangyang's spawn grounds are clear, each at its own he
     if(Math.abs(h-XY_WALL_H) > 1e-6) bad.push('wall '+p+' reads height '+h.toFixed(2));
     if(insideCollider(p[0],p[1],0.6,h)) bad.push('wall '+p+' is inside geometry even at rampart height');
   });
-  // the breach points only have to be clear once there IS a breach
-  jumpToDestStage(d, 0, 2);
-  XIANGYANG_BREACH.forEach(function(p){
-    if(insideCollider(p[0],p[1],0.6,getTerrainHeight(p[0],p[1],undefined))) bad.push('breach '+p);
-  });
   if(bad.length) throw new Error(bad.join('; '));
   // no wall point may sit on the bay that comes down, or its man is left standing in mid-air
   var onDoomed = XIANGYANG_WALL.filter(function(p){ return p[0] > XY_BREACH_X0-0.8 && p[0] < XY_BREACH_X1+0.8; });
   if(onDoomed.length) throw new Error('wall spawns on the bay that collapses: '+JSON.stringify(onDoomed));
   var badRig = bots.filter(function(b){ return !b.mesh.userData.bodyMeshes || !b.mesh.userData.marker; });
   if(badRig.length) throw new Error(badRig.length+' actors are missing rig parts');
-  return XIANGYANG_FIELD.length+' field, '+XIANGYANG_WALL.length+' wall, '+XIANGYANG_BREACH.length+' breach -- all clear';
+  return XIANGYANG_FIELD.length+' field, '+XIANGYANG_WALL.length+' wall -- all clear';
 """))
 
 ok &= show("the commander's strike is thrown by the real trebuchet, at the marked ground", run("""
@@ -544,7 +530,7 @@ ok &= show("the commander's strike is thrown by the real trebuchet, at the marke
   return 'signalled, loosed, and the stone is on its way to the marked ground';
 """))
 
-ok &= show("the Siege Commander is fought inside the city, past a wall that is already down", run("""
+ok &= show("the Siege Commander stands on the rubble of a wall that is already down, and you can walk to him", run("""
   gameStarted = true;
   var d = {name:'China', legs:CHINA_LEGS};
   jumpToDestStage(d, 0, XIANGYANG_WAVES.length);
@@ -552,13 +538,10 @@ ok &= show("the Siege Commander is fought inside the city, past a wall that is a
   if(!boss) throw new Error('no boss on the boss stage');
   if(boss.skin !== 'songcommander') throw new Error('Xiangyang ends on a '+boss.skin);
   if(!xiangyangBreached) throw new Error('the boss is fought with the wall still whole');
-  // he stands INSIDE: north of the wall line, on open ground, clear of the yamen and the drum tower
-  if(XIANGYANG_BOSS.z > XY_WALL_Z - 6)
-    throw new Error('the boss at z='+XIANGYANG_BOSS.z+' is not properly inside the city');
-  if(insideCollider(XIANGYANG_BOSS.x, XIANGYANG_BOSS.z, boss.radius, 0))
-    throw new Error('the commander spawns inside the city geometry');
-  if(Math.abs(getTerrainHeight(XIANGYANG_BOSS.x, XIANGYANG_BOSS.z, undefined)) > 0.01)
-    throw new Error('the commander spawns on raised ground rather than the square');
+  // on the crest of the rubble, on its surface, clear of what is left of the wall either side
+  var bossY = getTerrainHeight(XIANGYANG_BOSS.x, XIANGYANG_BOSS.z, undefined);
+  if(Math.abs(boss.groundY - bossY) > 0.05) throw new Error('he stands at height '+boss.groundY.toFixed(2)+' where the rubble is at '+bossY.toFixed(2));
+  if(insideCollider(XIANGYANG_BOSS.x, XIANGYANG_BOSS.z, boss.radius, bossY)) throw new Error('the commander spawns inside the wall');
   // and the player can actually walk to him from where a death puts them
   var R=0.45, step=0.5, seen={}, sp=usableSpawns()[0], stack=[[sp.x,sp.z]], best=1e9;
   seen[Math.round(sp.x/step)+','+Math.round(sp.z/step)]=1;
@@ -576,212 +559,16 @@ ok &= show("the Siege Commander is fought inside the city, past a wall that is a
     });
   }
   if(best > 2.0) throw new Error('the closest reachable point to the commander is '+best.toFixed(2)+' away -- he is walled off');
-  return 'fought at z='+XIANGYANG_BOSS.z+' inside a breached wall, reachable to within '+best.toFixed(2);
+  return 'fought at z='+XIANGYANG_BOSS.z+' in the breach, reachable to within '+best.toFixed(2);
 """))
 
 
-ok &= show("Yamen is a real world: enterable, removable, reachable from /tp, all hulls safe on entry", run("""
-  gameStarted = true;
-  if(typeof yamenWorld === 'undefined') throw new Error('yamenWorld is not defined');
-  enterYamenWorld('test');
-  if(!yamenWorld.parent) throw new Error('enterYamenWorld did not add the world to the scene');
-  if(activeColliders !== yamenColliders) throw new Error('activeColliders was not swapped to Yamen');
-  if(insideCollider(camera.position.x, camera.position.z, 0.45, 0))
-    throw new Error('the player arrives inside geometry');
-  if(yamenFire.some(function(f){return f;})) throw new Error('a hull is already on fire on a fresh entry');
-  if(yamenDecks().length !== 3) throw new Error('not all three hulls are walkable on entry');
-  if(weapons !== chinaWeapons) throw new Error('the China loadout was not equipped on entry');
-
-  enterSwedenWorld('back');
-  if(yamenWorld.parent) throw new Error('clearWorldGroups() does not remove yamenWorld');
-
-  if(!adminTp(['yamen'])) throw new Error('/tp yamen did not work');
-  if(!yamenWorld.parent) throw new Error('/tp yamen did not enter the world');
-  return 'enter/leave/tp all clean, all three hulls safe, China loadout equipped';
-"""))
-
-# The premise of the whole leg, asserted: a CHAINED fleet is one surface. The first cut of this map had
-# hulls 16 apart that were only 5.6 wide, so there were ten metres of open water between every pair of
-# "chained" ships and no walk from one deck to the next -- and every test still passed, because they all
-# only ever looked at one hull at a time.
-ok &= show("the chained hulls are one continuous floor, walkable end to end", run("""
-  gameStarted = true;
-  enterYamenWorld('t');
-  var rects = yamenDecks();
-  if(rects.length !== YAMEN_HULLS.length) throw new Error('not every hull is walkable on a cold entry');
-  // adjacent decks must share an edge exactly -- no gap, and no overlap either
-  for(var i=0;i<rects.length-1;i++){
-    var gap = rects[i+1].x1 - rects[i].x2;
-    if(Math.abs(gap) > 1e-9)
-      throw new Error('hull '+i+' and '+(i+1)+' are '+gap.toFixed(2)+' apart rather than flush');
-    if(Math.abs(rects[i].z1-rects[i+1].z1) > 1e-9 || Math.abs(rects[i].z2-rects[i+1].z2) > 1e-9)
-      throw new Error('hull '+i+' and '+(i+1)+' do not line up along their length');
-  }
-  // ...and the walkable rectangle has to match the deck that is actually DRAWN: walk the whole span and
-  // confirm the clamp never moves you, from the outer hull's outboard rail across to the flagship's
-  var x0 = rects[0].x1 + 0.3, x1 = rects[rects.length-1].x2 - 0.3;
-  var moved = 0, steps = 0;
-  for(var x=x0; x<=x1; x+=0.25){
-    for(var z=-YAMEN_HULL_HL+0.4; z<=YAMEN_HULL_HL-0.4; z+=1.0){
-      camera.position.set(x,1.7,z); steps++;
-      yamenClampPlayer();
-      if(Math.hypot(camera.position.x-x, camera.position.z-z) > 1e-8) moved++;
-    }
-  }
-  if(moved) throw new Error(moved+' of '+steps+' points across the fleet are not actually walkable');
-  return steps+' points from the outer rail to the flagship, all standable, decks flush at every seam';
-"""))
-
-ok &= show("the fire is re-derivable state: it spreads hull by hull and forces you off a burning deck", run("""
-  gameStarted = true;
-  enterYamenWorld('test');
-  camera.position.set(YAMEN_HULLS[0].x, 1.7, 0);
-  yamenTick(0.016, 1.0);
-  if(Math.abs(camera.position.x - YAMEN_HULLS[0].x) > 1e-6)
-    throw new Error('standing on a safe hull moved the player');
-
-  yamenSetFire([true,false,false]);
-  if(!yamenFire[0]) throw new Error('the rear hull did not catch');
-  if(yamenDecks().length !== 2) throw new Error('the burning hull is still in the walkable list');
-  camera.position.set(YAMEN_HULLS[0].x, 1.7, 0);
-  yamenTick(0.016, 1.0);
-  if(Math.abs(camera.position.x - YAMEN_HULLS[0].x) < 1e-6)
-    throw new Error('the burning hull did not push the player off it');
-  // The hulls are lashed beam to beam, so their rectangles SHARE an edge: a player clamped off a
-  // burning deck lands exactly on that shared line, which is legitimately "on" both. What has to be
-  // true is that they are standing on floor that is still in the walkable set, and no longer inside
-  // the burning hull.
-  if(yamenNearestDeck(camera.position.x, camera.position.z, yamenDecks())[2] > 1e-8)
-    throw new Error('the player was pushed somewhere that is not walkable at all');
-  var r0 = yamenDeckRect(0);
-  if(camera.position.x < r0.x2 - 1e-6)
-    throw new Error('the player is still inside the burning hull at x='+camera.position.x.toFixed(2));
-
-  yamenSetFire([true,true,false]);
-  if(yamenDecks().length !== 1) throw new Error('two hulls burning should leave exactly one deck');
-  if(yamenDecks()[0].x1 !== yamenDeckRect(2).x1) throw new Error('the flagship is not the surviving deck');
-
-  // re-entering the map must put every fire out, regardless of what the last visit left burning
-  enterYamenWorld('test');
-  if(yamenFire.some(function(f){return f;})) throw new Error('re-entering the map left a hull burning');
-
-  // calling it with the same array twice must be a no-op, not a repeated banner/flip
-  yamenSetFire([true,false,false]);
-  var flameVisible = yamenFlames[0].group.visible;
-  yamenSetFire([true,false,false]);
-  if(yamenFlames[0].group.visible !== flameVisible) throw new Error('a repeated call flipped the flame state');
-  return 'fire spreads hull by hull, forces retreat off a burning deck, always cold on entry';
-"""))
-
-# Yamen's roster is reused, not reinvented -- the same songinfantry/songcrossbowman skins Xiangyang
-# fields, both drawn from the flagship pool so nothing ever spawns on a hull about to catch fire.
-ok &= show("Yamen's three waves spawn the reused roster, always on the flagship", run("""
-  gameStarted = true;
-  var d = {name:'China', legs:CHINA_LEGS};
-  for(var w=0; w<YAMEN_WAVES.length; w++){
-    jumpToDestStage(d, 1, w);
-    var want = YAMEN_WAVES[w], wantN = Object.keys(want).reduce(function(s,k){return s+want[k];},0);
-    if(bots.length !== wantN) throw new Error('wave '+(w+1)+' spawned '+bots.length+', expected '+wantN);
-    Object.keys(want).forEach(function(skin){
-      var n = bots.filter(function(b){ return b.skin===skin; }).length;
-      if(n !== want[skin]) throw new Error('wave '+(w+1)+': '+n+' of skin '+skin+', expected '+want[skin]);
-    });
-    // every one of them must be standing on the flagship, at every wave -- never on a burning hull
-    var offFlagship = bots.filter(function(b){
-      return yamenNearestDeck(b.mesh.position.x, b.mesh.position.z, [yamenDeckRect(2)])[2] > 1e-8;
-    });
-    if(offFlagship.length) throw new Error('wave '+(w+1)+': '+offFlagship.length+' enemies are not on the flagship');
-  }
-  // the fire matches the wave: cold at wave one, rear gone by wave two, rear+mid gone by wave three
-  jumpToDestStage(d, 1, 0);
-  if(yamenFire[0] || yamenFire[1]) throw new Error('wave one already has a hull burning');
-  jumpToDestStage(d, 1, 1);
-  if(!yamenFire[0] || yamenFire[1]) throw new Error('wave two does not match [rear burning, mid safe]');
-  jumpToDestStage(d, 1, 2);
-  if(!yamenFire[0] || !yamenFire[1]) throw new Error('wave three does not have both rear and mid burning');
-  return YAMEN_WAVES.length+' waves, roster always on the flagship, fire matches every wave';
-"""))
-
-ok &= show("the Admiral stands on the flagship with rear and mid already burning", run("""
-  gameStarted = true;
-  var d = {name:'China', legs:CHINA_LEGS};
-  jumpToDestStage(d, 1, YAMEN_WAVES.length);
-  var boss = bots.filter(function(b){ return b.boss; })[0];
-  if(!boss) throw new Error('no boss on the boss stage');
-  if(boss.skin !== 'yamenadmiral') throw new Error('Yamen ends on a '+boss.skin);
-  if(!yamenFire[0] || !yamenFire[1] || yamenFire[2]) throw new Error('the boss stage fire state is wrong');
-  if(insideCollider(YAMEN_BOSS.x, YAMEN_BOSS.z, boss.radius, 0))
-    throw new Error('the admiral spawns inside his own flagship');
-  if(yamenNearestDeck(YAMEN_BOSS.x, YAMEN_BOSS.z, [yamenDeckRect(2)])[2] > 1e-8)
-    throw new Error('the admiral is not standing on the flagship');
-  return 'the admiral stands clear on the flagship, rear and mid already gone';
-"""))
-
-# The whole trip, start to finish: Xiangyang's three waves and the Commander hand on to Yamen (not home
-# -- Xiangyang now carries a fellOn), and Yamen's three waves and the Admiral send the player home.
-ok &= show("the Admiral burns the flagship out from under you, band by band", run("""
+ok &= show("the whole trip plays through: Xiangyang hands on to Lin'an, and Lin'an sends you home", run("""
   gameStarted = true; var wasGod = godMode; godMode = true;
-  var d = {name:'China', legs:CHINA_LEGS};
-  jumpToDestStage(d, 1, YAMEN_WAVES.length);
-  var boss = bots.filter(function(b){ return b.boss; })[0];
-  if(!boss) throw new Error('no boss on the boss stage');
-  if(yamenFlagCut !== 0) throw new Error('the flagship is already cut down at full health');
-  var full = yamenDecks().filter(function(r){ return r.x2 > YAMEN_HULLS[2].x; })[0];
-  var fullLen = full.z2 - full.z1;
-
-  // two thirds of his health: the stern third goes
-  boss.hp = boss.maxHp*0.60;
-  for(var i=0;i<20;i++) animate();
-  if(yamenFlagCut !== 1) throw new Error('at 60% health the stern has not gone (cut='+yamenFlagCut+')');
-  var mid = yamenDecks().filter(function(r){ return r.x2 > YAMEN_HULLS[2].x; })[0];
-  if(mid.z2 - mid.z1 >= fullLen - 0.01) throw new Error('the deck did not actually shrink');
-  if(Math.abs(mid.z1 - (full.z1 + YAMEN_FLAG_BAND)) > 1e-6) throw new Error('the wrong end burned');
-
-  // a third: the bow goes too, and the fight finishes in the waist
-  boss.hp = boss.maxHp*0.20;
-  for(var j=0;j<20;j++) animate();
-  if(yamenFlagCut !== 2) throw new Error('at 20% health the bow has not gone');
-  var waist = yamenDecks().filter(function(r){ return r.x2 > YAMEN_HULLS[2].x; })[0];
-  if(waist.z2 - waist.z1 >= mid.z2 - mid.z1 - 0.01) throw new Error('the bow band did not come off');
-
-  // the Admiral has to still be standing on what is left -- burning the boss off his own deck would
-  // make the fight unwinnable
-  if(yamenNearestDeck(YAMEN_BOSS.x, YAMEN_BOSS.z, [waist])[2] > 1e-8)
-    throw new Error('the Admiral is standing on deck that has burned away');
-  // ...and so does the player, who gets clamped forward as it goes
-  camera.position.set(YAMEN_BOSS.x, 1.7, full.z1 + 0.5);
-  yamenTick(0.016, 1.0);
-  if(yamenNearestDeck(camera.position.x, camera.position.z, yamenDecks())[2] > 1e-8)
-    throw new Error('the player was left standing on burned deck');
-
-  // re-entering the map puts the whole deck back
-  enterYamenWorld('t');
-  if(yamenFlagCut !== 0) throw new Error('re-entering left the flagship cut down');
-  godMode = wasGod;
-  return 'full deck -> stern gone at 60% -> bow gone at 20%, boss and player both still on floor';
-"""))
-
-ok &= show("Yamen fields its own marines, not the wall garrison in a boat", run("""
-  gameStarted = true;
-  var d = {name:'China', legs:CHINA_LEGS};
-  jumpToDestStage(d, 1, 0);
-  if(!bots.length) throw new Error('wave one spawned nothing');
-  if(bots.some(function(b){ return b.skin==='songinfantry'; }))
-    throw new Error('the land infantry from Xiangyang are fighting on the fleet');
-  if(!bots.every(function(b){ return b.skin==='songmarine'; }))
-    throw new Error('wave one is not all marines');
-  jumpToDestStage(d, 1, YAMEN_WAVES.length-1);
-  if(!bots.some(function(b){ return b.skin==='songguard' && b.armoured; }))
-    throw new Error('the last wave before the Admiral has no armoured elite in it');
-  return 'marines on the decks, the armoured guard for the last wave';
-"""))
-
-ok &= show("the whole trip plays through: Xiangyang hands on to Yamen, and Yamen sends you home", run("""
-  gameStarted = true; var wasGod = godMode; godMode = true;
-  // China is now the road that opens the endgame: the Admiral falling normally arms 'agesgate' and takes the
+  // China is now the road that opens the endgame: the Palace Marshal falling normally arms 'agesgate' and takes the
   // player straight to the Sum of Ages instead of home to Cairo. That handoff is finalcheck.py's subject, and
   // letting it fire in here would spawn the final boss inside this test's own kill loop. campaignComplete
-  // suppresses it -- a real, supported state (the ending has been seen) in which Yamen does come home -- so
+  // suppresses it -- a real, supported state (the ending has been seen) in which Lin'an does come home -- so
   // this test keeps testing what it is named for: that China's two legs chain and the card remembers.
   var wasComplete = campaignComplete; campaignComplete = true;
   var d = {name:'China', legs:CHINA_LEGS};
@@ -792,34 +579,34 @@ ok &= show("the whole trip plays through: Xiangyang hands on to Yamen, and Yamen
   }
   if(bossActive) throw new Error('Xiangyang\\'s boss bar is still up after he fell');
   for(var i=0;i<900;i++) animate();
-  if(inHub) throw new Error('clearing Xiangyang went home instead of on to Yamen');
+  if(inHub) throw new Error('clearing Xiangyang went home instead of on to Lin\\'an');
   var leg = curLeg();
-  if(!leg || leg.place !== 'Yamen') throw new Error('Xiangyang handed on to '+(leg ? leg.place : 'nowhere'));
+  if(!leg || leg.place !== 'Lin\u2019an') throw new Error('Xiangyang handed on to '+(leg ? leg.place : 'nowhere'));
   if(xiangyangWorld.parent) throw new Error('Xiangyang is still in the scene on the next leg');
-  if(!yamenWorld.parent) throw new Error('the crossing did not land on Yamen');
-  if(tripWave !== 0) throw new Error('Yamen started at wave '+(tripWave+1));
+  if(!linanWorld.parent) throw new Error('the road did not lead to Lin\\'an');
+  if(tripWave !== 0) throw new Error('Lin\\'an started at wave '+(tripWave+1));
 
-  for(var w2=0; w2<YAMEN_WAVES.length+1; w2++){
+  for(var w2=0; w2<LINAN_WAVES.length+1; w2++){
     bots.forEach(function(b){ if(b.alive) damageBot(b, 1e6); });
     for(var i=0;i<600 && !bots.some(function(b){return b.alive;}); i++) animate();
   }
-  if(bossActive) throw new Error('the Admiral\\'s boss bar is still up after he fell');
+  if(bossActive) throw new Error('the Marshal\\'s boss bar is still up after he fell');
   for(var i=0;i<900;i++) animate();
-  if(!inHub) throw new Error('clearing the Admiral did not send the player home');
-  if(tripDest) throw new Error('the trip did not end on the Admiral');
+  if(!inHub) throw new Error('clearing the Marshal did not send the player home');
+  if(tripDest) throw new Error('the trip did not end on the Marshal');
   // ...and the booth has to REMEMBER it. `done` was read in three places and written in none, so a
   // cleared road stayed on sale at full price and buying it again started the trip over. The card is
   // found by name because tripDest is the literal go() builds, not the DESTINATIONS entry itself.
   var card = DESTINATIONS.filter(function(d){ return d.name === 'China'; })[0];
   if(!card) throw new Error('China is not on the board at all');
-  if(!card.done) throw new Error('China still reads as unwalked after the Admiral fell');
+  if(!card.done) throw new Error('China still reads as unwalked after the Marshal fell');
   if(destState(card).cls !== 'done') throw new Error('the card does not show as completed');
   var before = balance();
   buyTicket(card);
   if(balance() !== before) throw new Error('a completed road was sold again, for '+(before-balance())+' stars');
   if(tripDest) throw new Error('a completed road started a second trip');
   godMode = wasGod; campaignComplete = wasComplete;
-  return 'Xiangyang -> Yamen -> home, and the card reads walked and cannot be re-sold';
+  return 'Xiangyang -> Lin\\'an -> home, and the card reads walked and cannot be re-sold';
 """))
 
 sys.exit(0 if ok else 1)

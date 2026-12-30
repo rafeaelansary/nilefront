@@ -11,7 +11,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else 'texscan.json'
 JS = r"""
 window.__texscan = function(){
   const names = {pyramidOverworld,greekOverworld,romanOverworld,islamicOverworld,mexicoOverworld,aztecOverworld,aztecMarketOverworld,
-    swedenOverworld,ladogaOverworld,fjordWorld,xiangyangWorld,linanWorld,pyramidDungeon,greekDungeon,nileWorld,hydraArena,colosseumArena,
+    swedenOverworld,ladogaOverworld,fjordWorld,xiangyangWorld,linanWorld,pyramidDungeon,nileWorld,hydraArena,colosseumArena,
     ifritArena,nileBankWorld,agesArena};
   let G = null, wn = '?'; for(const k in names) if(names[k].parent === scene){ G = names[k]; wn = k; }
   if(!G) return JSON.stringify({world: '?', bad: []});
