@@ -119,8 +119,7 @@ ok &= show("no map with a visible sky renders a dark one", run("""
     if(sky.visible && lum < 110) dark.push(m[0]+' '+Math.round(lum));
   });
   // (not the Hydra's: her drowned temple is meant to be at dusk)
-  [['nile',enterNileWave],['colosseum',enterColosseumArena],
-   ['ifrit',enterIfritArena]].forEach(function(m){
+  [['nile',enterNileWave],['colosseum',enterColosseumArena]].forEach(function(m){
     m[1]();
     var b=scene.background, lum=(0.2126*b.r + 0.7152*b.g + 0.0722*b.b)*255;
     if(sky.visible && lum < 110) dark.push(m[0]+' '+Math.round(lum));

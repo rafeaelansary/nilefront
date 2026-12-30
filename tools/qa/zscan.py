@@ -18,12 +18,12 @@ JS = r"""
 window.__zworld = function(){
   const names = {pyramidOverworld,greekOverworld,romanOverworld,islamicOverworld,mexicoOverworld,aztecOverworld,aztecMarketOverworld,
     swedenOverworld,ladogaOverworld,fjordWorld,xiangyangWorld,linanWorld,pyramidDungeon,nileWorld,hydraArena,colosseumArena,
-    ifritArena,nileBankWorld,agesArena};
+    nileBankWorld,agesArena};
   for(const k in names) if(names[k].parent === scene) return k;
   return '?';
 };
 window.__zprep = function(){
-  clearBots(); gunGroup.visible = false; godMode = true;
+  clearBots(); gunGroup.visible = false; devMode = true;
   let x1=1e9, z1=1e9, x2=-1e9, z2=-1e9;
   for(const c of activeColliders){ x1=Math.min(x1,c.x1); z1=Math.min(z1,c.z1); x2=Math.max(x2,c.x2); z2=Math.max(z2,c.z2); }
   if(!(x2 > x1)){ x1=-20; z1=-20; x2=20; z2=20; }
@@ -102,7 +102,7 @@ try:
     G.js("window.__rnStub = 1")
     for name, go in MAPS:
         t0 = time.time(); n0 = len(G.p.errors)
-        G.g("%s; if(typeof closeChat==='function') closeChat(); tutStep = -1; godMode = true; 0" % go)
+        G.g("%s; if(typeof closeChat==='function') closeChat(); tutStep = -1; devMode = true; 0" % go)
         G.run(90, aim=False)
         G.g(JS)
         info = json.loads(G.g('__zprep()'))

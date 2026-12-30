@@ -117,6 +117,8 @@ class Quaternion {
   }
   copy(q){ this._e.copy(q._e); return this; }
   setFromEuler(e){ this._e.copy(e); return this; }
+  // near enough for bounding boxes: small turns add up
+  multiply(q){ this._e.set(this._e.x+q._e.x, this._e.y+q._e.y, this._e.z+q._e.z); return this; }
 }
 
 // ---------- geometry ----------

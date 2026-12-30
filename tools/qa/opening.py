@@ -13,7 +13,7 @@ try:
     at = 0
     for f, name in [(1, '1_play'), (30, '2_swoop'), (60, '3_swoop'), (110, '4_landed'), (200, '5_rising'), (420, '6_wave1')]:
         G.run(f - at, aim=False); at = f
-        if f == 1: G.g("godMode = true; 0")
+        if f == 1: G.g("devMode = true; 0")
         G.shot('%s/%s.png' % (out, name))
         print(name, G.g("JSON.stringify({introT: +introT.toFixed(2), fov: +camera.fov.toFixed(1), risen: bots.filter(b=>b.alive && !b.dormant).length, tut: tutStep})"), flush=True)
     print('errors', G.p.errors[:4])

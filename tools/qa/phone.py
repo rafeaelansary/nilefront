@@ -7,7 +7,7 @@ for W, H in [(844, 390), (667, 375), (932, 430)]:
     G = Game(W, H, dsf=2, port=9649, start=False)
     try:
         time.sleep(1.5); G.shot('%s/%dx%d_0_title.png' % (out, W, H))
-        G.start(); G.g("godMode = true; 0")
+        G.start(); G.g("devMode = true; 0")
         G.run(30, aim=False); G.shot('%s/%dx%d_1_0.5s.png' % (out, W, H))
         G.run(150, aim=False); G.shot('%s/%dx%d_2_3s.png' % (out, W, H))
         print(W, H, G.g("JSON.stringify({touch: isTouch, risen: bots.filter(b=>b.alive && !b.dormant).length, alive: bots.filter(b=>b.alive).length})"), flush=True)

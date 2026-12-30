@@ -41,15 +41,15 @@ captions say so once the game has seen the layout.
 
 ## The campaign
 
-Egypt runs as one continuous ladder of waves across four eras, each with its own map, enemies and
+Egypt runs as one continuous ladder of waves across three eras, each with its own map, enemies and
 weapons, and each handing on to the next when its boss falls:
 
 | Waves | Era | Ends with |
 |-------|-----|-----------|
-| 1–3 | Old Kingdom — the pyramid and the chamber beneath it | **The Colossus** |
-| 4–6 | Greek — the agora, and the marsh the Hydra lives in | **The Hydra** |
-| 7–9 | Roman — the frontier fort and the Colosseum | **The Champion** |
-| 10 | Mamluk Cairo | the hub, and the travel booth |
+| 1–2 | Old Kingdom — the pyramid and the chamber beneath it | **The Colossus** |
+| 3–4 | Greek — the agora, and the marsh the Hydra lives in | **The Hydra** |
+| 5–6 | Roman — the frontier fort and the Colosseum | **The Champion** |
+| — | Mamluk Cairo | the hub, and the travel booth |
 
 Cairo has no enemies of its own. It is where a run ends and where the rest of the game is bought.
 
@@ -69,7 +69,8 @@ three opens the way to the game's ending — see [The ending](#the-ending).
 
 ## Weapons
 
-Every era and destination swaps the whole loadout:
+Every era and destination swaps the whole loadout, always in the same order: **1** the one you aim with, **2**
+melee, **3** the other.
 
 | Loadout | Weapons |
 |---------|---------|
@@ -78,20 +79,20 @@ Every era and destination swaps the whole loadout:
 | Greek | Sling · Xiphos · Trident |
 | Roman | Javelin · Pugio · Greek Fire |
 | Mamluk | Qaws · Saif · Naft Pot |
-| Olmec | Macana · Blowgun · Atlatl |
-| Aztec | Tecpatl · Chimalli · Smoking Mirror |
-| Viking | Dane Axe · Hunnish Bow · Throwing Seax |
-| Song | Zhanmadao · Repeating Crossbow · Thunderclap Bomb |
+| Olmec | Blowgun · Macana · Atlatl |
+| Aztec | Chimalli · Tecpatl · Smoking Mirror |
+| Viking | Hunnish Bow · Dane Axe · Throwing Seax |
+| Song | Repeating Crossbow · Zhanmadao · Thunderclap Bomb |
 
 Several carry a second mode — the Hunnish Bow draws and holds, the Atlatl and Throwing Seax slash at
 close range instead of throwing.
 
 ## Admin panel
 
-Press **Z · X · X · C · C · C** in order. Toggles god mode, infinite ammo, infinite money, insta-kill
-and flight; jumps to any wave or destination. The same flags are reachable as `/god`, `/fly`, `/tp`
-and friends in the console (two **C** presses in a row). The sequence is deliberately awkward so a cheat
-cannot fire by accident mid-run.
+Press **Z · X · X · C · C · C** in order. Toggles dev mode (nothing can hurt you), infinite ammo,
+infinite money, insta-kill and flight; jumps to any wave or destination. The same flags are reachable as
+`/dev`, `/fly`, `/tp` and friends in the console (two **C** presses in a row). The sequence is deliberately
+awkward so a cheat cannot fire by accident mid-run.
 
 Both are off in the portal build (the copy that carries the CrazyGames SDK): most shooters bind **C** to
 crouch, and a player reaching for it would open a cheat console. Add `#dev` to the URL to turn them back

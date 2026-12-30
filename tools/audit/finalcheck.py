@@ -89,9 +89,8 @@ ok &= show("walking in starts the fight with no wave first", run("""
   return 'one boss, ' + bd.maxHp + ' hp, no adds, no waves';
 """))
 
-# The fight has its own map now. It borrowed ifritArena for a while, which read as a leftover -- so this pins
-# that the finale lands on agesArena, that the courtyard goes back to being unreachable, and that the two places
-# the map has to keep clear actually are: where the boss stands and where the player walks in.
+# The fight has its own map: this pins that the finale lands on agesArena, and that the two places the map has to
+# keep clear actually are: where the boss stands and where the player walks in.
 ok &= show("the fight is in its own arena, and both spawn points are clear", run("""
   gameStarted = true;
   DESTINATIONS.filter(function(d){ return d.legs; }).forEach(function(d){ d.done = true; });
@@ -99,7 +98,6 @@ ok &= show("the fight is in its own arena, and both spawn points are clear", run
   camera.position.set(AGES_GATE_POS.cairo.x, 1.7, AGES_GATE_POS.cairo.z);
   enterAgesGate();
   if(agesArena.parent !== scene) throw new Error('the final fight is not on agesArena');
-  if(ifritArena.parent) throw new Error('the orphaned Citadel courtyard is in the scene');
   if(activeColliders !== agesArenaColliders) throw new Error('the arena is up but its colliders are not active');
   function inside(x,z){
     return activeColliders.some(function(b){ return x > b.x1 && x < b.x2 && z > b.z1 && z < b.z2; });
@@ -202,7 +200,7 @@ ok &= show("the boss falling lands the player on the Nile bank, for good", run("
   returnToHub();
   if(currentHub !== 'nilebank') throw new Error('came home to ' + currentHub);
   if(!campaignComplete) throw new Error('on the bank and the campaign is not marked complete');
-  if(gameWon) throw new Error('gameWon was set -- that disables firing and makes a click restart the run');
+  if(!gameStarted) throw new Error('the run is not under way -- the next click would start a new one');
   if(!inHub) throw new Error('the bank is meant to be hub-shaped and inHub is false');
   if(nileBankWorld.parent !== scene) throw new Error('the bank map is not in the scene');
   if(bots.filter(function(o){ return o.alive; }).length) throw new Error('something followed the player home');
@@ -284,7 +282,7 @@ ok &= show("the river cannot flicker against the far plane or the shore", run(""
 """))
 
 # Two presses, not one. The first reads; only the second starts over. A single-keypress restart on the
-# reward screen would be the same trap gameWon is.
+# reward screen would wipe a whole game's work.
 ok &= show("the stele needs a second press to start a new run", run("""
   gameStarted = true;
   DESTINATIONS.filter(function(d){ return d.legs; }).forEach(function(d){ d.done = true; });

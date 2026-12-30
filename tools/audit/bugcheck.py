@@ -19,9 +19,9 @@ def show(name, r):
     return r['ok']
 
 print("=== 1. every campaign wave spawns, on the right map, with a live loadout ===")
-show("waves 1-12 all jump and spawn without throwing", run("""
+show("waves 1-6 all jump and spawn without throwing, and past them is the hub", run("""
   gameStarted=true; var out=[];
-  for(var n=0;n<WAVES.length;n++){
+  for(var n=0;n<COMBAT_WAVES;n++){
     jumpToWave(n);
     var alive=bots.filter(b=>b.alive).length;
     var bad=bots.filter(b=>!b.mesh.userData.bodyMeshes || !b.mesh.userData.marker);
@@ -29,20 +29,24 @@ show("waves 1-12 all jump and spawn without throwing", run("""
     if(!weapons || !weapons.length) throw new Error('wave '+(n+1)+': no loadout');
     if(insideCollider(camera.position.x,camera.position.z,0.45,playerHeight))
       throw new Error('wave '+(n+1)+': player spawned inside geometry');
+    if(!alive) throw new Error('wave '+(n+1)+': nobody spawned');
     out.push((n+1)+':'+alive);
   }
+  jumpToWave(COMBAT_WAVES);
+  if(!inHub || currentHub!=='cairo' || islamicOverworld.parent!==scene) throw new Error('past the last wave is not Cairo');
+  if(bots.length) throw new Error(bots.length+' enemies in Cairo');
   return out.join(' ');
 """))
 
 print("\n=== 2. every boss ===")
-show("all four campaign bosses spawn with a full rig", run("""
+show("all three campaign bosses spawn with a full rig", run("""
   gameStarted=true; var out=[];
-  for(var era=0; era<4; era++){
+  for(var era=0; era<3; era++){
     jumpToWave(ERA_START_WAVE[era]);
     bossNum=era; currentEra=era;
     try { spawnBossFight(); } catch(e){ throw new Error('era '+era+' boss threw: '+e); }
     var b=bots.filter(x=>x.boss)[0];
-    if(!b) { out.push('era'+era+':none'); continue; }
+    if(!b) throw new Error('era '+era+': no boss');
     if(!b.mesh.userData.bodyMeshes) throw new Error('era '+era+' boss has no bodyMeshes (setBotEmissive would throw)');
     if(!b.mesh.userData.marker) throw new Error('era '+era+' boss has no marker');
     setBotEmissive(b,0x661111); setBotEmissive(b,0);
@@ -90,7 +94,7 @@ print("\n=== 4. every weapon is actually ON the screen ===")
 # than 100% because the Chimalli's shield rim has one mesh clipping the edge, which has always been
 # true and reads fine.
 show("no melee weapon hangs off the edge of the screen", run("""
-  var all = originalWeapons.concat(pyramidWeapons).concat(nileWeapons).concat(greekWeapons)
+  var all = pyramidWeapons.concat(nileWeapons).concat(greekWeapons)
     .concat(romanWeapons).concat(islamicWeapons).concat(mexicoWeapons).concat(aztecWeapons)
     .concat(swedenWeapons).concat(chinaWeapons);
   var tanV = Math.tan(75*Math.PI/180/2), tanH = tanV*(16/9), out=[], bad=[];
@@ -194,7 +198,7 @@ show("the Dane Axe fills its frame and nothing else", run("""
 print("\n=== 5. every weapon, every operation ===")
 show("fire / reload / scope / switch on every weapon without throwing", run("""
   gameStarted=true; jumpToWave(1);
-  var sets=[originalWeapons,pyramidWeapons,nileWeapons,greekWeapons,romanWeapons,
+  var sets=[pyramidWeapons,nileWeapons,greekWeapons,romanWeapons,
             islamicWeapons,mexicoWeapons,aztecWeapons,swedenWeapons,chinaWeapons];
   sets.forEach(function(st){ st.forEach(function(w){ w.userData.__set=st; }); });
   var all=[].concat.apply([],sets);
@@ -204,13 +208,13 @@ show("fire / reload / scope / switch on every weapon without throwing", run("""
     weapons=(wp.userData.__set||saved); currentWeapon=Math.max(0,weapons.indexOf(wp));
     u.ammo=u.magSize||0; u.reloading=false; u.reloadT=0; lastShot=-99;
     try{
-      selectWeapon(0);
+      var slot=weapons.indexOf(wp); selectWeapon(slot);
       fire(); if(u.charge){ u.chargeT=u.chargeTime; releaseCharge(); }
-      reloadWeapon(0);
+      reloadWeapon(slot);
       setScope(true); setScope(false);
       setAim(true); setAim(false);
       for(var i=0;i<5;i++) animate();
-      reloadWeapon(0); u.reloading=false;
+      reloadWeapon(slot); u.reloading=false;
     }catch(e){ throw new Error(u.name+': '+e); }
     n++;
   });
@@ -223,8 +227,8 @@ show("flight / scope / guard / charge do not survive a map change", run("""
   gameStarted=true;
   jumpToWave(1);
   gk7q.c=true; setScope(true); guarding=true;
-  DESTINATIONS.find(d=>d.name==='Sweden').go(); selectWeapon(1);
-  var bow=swedenWeapons[1].userData; bow.ammo=bow.magSize; lastShot=-99; firing=true; fire();
+  DESTINATIONS.find(d=>d.name==='Sweden').go(); selectWeapon(0);
+  var bow=swedenWeapons[0].userData; bow.ammo=bow.magSize; lastShot=-99; firing=true; fire();
   if(!bow.drawing) throw new Error('setup: no draw');
   jumpToWave(4);
   var leaks=[];
@@ -253,13 +257,13 @@ print("\n=== 7. world geometry, every map ===")
 r=run("""
   var names=['pyramidOverworld','greekOverworld','romanOverworld','islamicOverworld',
              'mexicoOverworld','aztecOverworld','aztecMarketOverworld','swedenOverworld','ladogaOverworld',
-             'pyramidDungeon','nileWorld','hydraArena','colosseumArena','ifritArena'];
+             'pyramidDungeon','nileWorld','hydraArena','colosseumArena'];
   var groups={pyramidOverworld:pyramidOverworld,greekOverworld:greekOverworld,
     romanOverworld:romanOverworld,islamicOverworld:islamicOverworld,mexicoOverworld:mexicoOverworld,
     aztecOverworld:aztecOverworld,aztecMarketOverworld:aztecMarketOverworld,swedenOverworld:swedenOverworld,
     ladogaOverworld:ladogaOverworld,
     pyramidDungeon:pyramidDungeon,nileWorld:nileWorld,
-    hydraArena:hydraArena,colosseumArena:colosseumArena,ifritArena:ifritArena};
+    hydraArena:hydraArena,colosseumArena:colosseumArena};
   var snow=[]; if(birkaSnow) birkaSnow.grp.traverse(function(o){ if(o.isMesh) snow.push(o); });
   return names.map(function(n){
     var g=groups[n];

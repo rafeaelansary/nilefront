@@ -269,7 +269,7 @@ ok &= show("the troll can walk your whole deck, cargo and all, to the foot of th
 # Frames, not seconds -- the headless clock runs as fast as the loop does.
 ok &= show("the troll gets off his ship and onto yours, wherever you stand", run("""
   gameStarted=true;
-  var wasGod = godMode; godMode = true;                 // the point is where HE gets to, not your HP
+  var wasDev = devMode; devMode = true;                 // the point is where HE gets to, not your HP
   var d=DESTINATIONS.filter(function(x){return x.name==='Sweden';})[0];
   var out=[];
   [0, 4.5, -5.5, 6.8, -6.8].forEach(function(pz){
@@ -284,7 +284,7 @@ ok &= show("the troll gets off his ship and onto yours, wherever you stand", run
       throw new Error('with you at z'+pz+' the troll stalled at x'+bx.toFixed(2)+' z'+bz.toFixed(2)+', '+dist.toFixed(2)+' away');
     out.push('z'+pz+':'+(bx > FJORD_OWN_DECK.x1 ? 'aboard' : 'in reach of you'));
   });
-  godMode = wasGod;
+  devMode = wasDev;
   return out.join(' ');
 """))
 
@@ -369,7 +369,7 @@ ok &= show("the troll goes into a rage at half health, once, and the axe reads f
   var d=DESTINATIONS.filter(function(x){return x.name==='Sweden';})[0];
   jumpToDestStage(d,1,FJORD_WAVES.length);
   var boss = bots.filter(function(b){ return b.boss; })[0];
-  var axe = swedenWeapons[0].userData;
+  var axe = swedenWeapons[1].userData;
   if(!axe.armourPierce) throw new Error('the Dane Axe has no armourPierce left');
   var baseSpeed = boss.speed;
   function hit(dmg){ var h0=boss.hp; damageBot(boss, dmg); var d0=h0-boss.hp; boss.hp=h0; return d0; }
@@ -396,7 +396,7 @@ ok &= show("the troll goes into a rage at half health, once, and the axe reads f
 # The Fjord is Sweden's last leg now, so what this asserts is the HANDOVER -- the troll's death sends
 # the player home to Cairo, on the leg machinery, with nothing of the Fjord left in the scene.
 ok &= show("the whole leg plays through: two fights, the troll, and the road home", run("""
-  gameStarted=true; var wasGod=godMode; godMode=true;
+  gameStarted=true; var wasDev=devMode; devMode=true;
   var d=DESTINATIONS.filter(function(x){return x.name==='Sweden';})[0];
   jumpToDestStage(d,1,0);
   var seen=[], want=['3', '5+plank', '1+plank+lash'];
@@ -413,7 +413,7 @@ ok &= show("the whole leg plays through: two fights, the troll, and the road hom
   if(!inHub) throw new Error('clearing the troll did not send the player home');
   if(tripDest) throw new Error('the trip did not end on the troll');
   if(fjordWorld.parent) throw new Error('the Fjord is still in the scene after the trip ends');
-  godMode = wasGod;
+  devMode = wasDev;
   return seen.join(' -> ')+' -> home';
 """))
 

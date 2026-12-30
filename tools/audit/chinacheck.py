@@ -110,11 +110,11 @@ ok &= show("the China loadout is three weapons, each with a complete userData bl
       throw new Error(u.name+': a non-melee, non-grenade weapon needs a magSize');
   });
   // the Zhanmadao is the armour-answering melee weapon, the same role the Dane Axe plays
-  var dao = chinaWeapons[0].userData;
+  var dao = chinaWeapons[1].userData;
   if(!dao.melee) throw new Error('the Zhanmadao is not melee');
   if(!dao.armourPierce || dao.armourPierce < 1.5) throw new Error('the Zhanmadao has no real armourPierce');
   // the crossbow is the rapid one: distinct from every single-shot bow/crossbow already in the game
-  var xbow = chinaWeapons[1].userData;
+  var xbow = chinaWeapons[0].userData;
   if(!xbow.auto) throw new Error('the Repeating Crossbow is not auto-fire');
   if(!(xbow.magSize >= 8)) throw new Error('the Repeating Crossbow magazine is only '+xbow.magSize+', too small to read as repeating');
   // the bomb is a grenade, the same mechanism the Naft Pot and Grenade Launcher already use
@@ -132,7 +132,7 @@ ok &= show("the China loadout is three weapons, each with a complete userData bl
 ok &= show("the Repeating Crossbow is sighted, and the sight's steadying never outlives it", run("""
   gameStarted = true;
   enterXiangyangWorld('t');
-  var xbow = chinaWeapons[1], u = xbow.userData;
+  var xbow = chinaWeapons[0], u = xbow.userData;
   if(!u.scoped) throw new Error('the crossbow has no scope');
   if(!(u.scopeFov > 0 && u.scopeFov < DEFAULT_FOV))
     throw new Error('scopeFov '+u.scopeFov+' is not a zoom (default is '+DEFAULT_FOV+')');
@@ -141,7 +141,7 @@ ok &= show("the Repeating Crossbow is sighted, and the sight's steadying never o
   var base = u.spread;
 
   // select it, and scope in and out: the FOV has to move and come back
-  weapons = chinaWeapons; selectWeapon(1);
+  weapons = chinaWeapons; selectWeapon(0);
   camera.fov = DEFAULT_FOV;      // the title's camera has a lens of its own, which PLAY puts back
   setScope(false);
   if(camera.fov !== DEFAULT_FOV) throw new Error('unscoped fov is '+camera.fov);
@@ -159,9 +159,9 @@ ok &= show("the Repeating Crossbow is sighted, and the sight's steadying never o
 
   // ...and it survives the two routes that would strand it: switching straight to ANOTHER scoped
   // weapon (which never passes through setScope(false)), and leaving the map mid-scope
-  weapons = swedenWeapons; selectWeapon(1);        // the Hunnish Bow, also scoped
+  weapons = swedenWeapons; selectWeapon(0);        // the Hunnish Bow, also scoped
   if(u.spread !== base) throw new Error('spread stranded after a scoped->scoped switch: '+u.spread);
-  weapons = chinaWeapons; selectWeapon(1); setScope(true);
+  weapons = chinaWeapons; selectWeapon(0); setScope(true);
   enterLinanWorld('t');
   if(u.spread !== base) throw new Error('spread stranded across a map change: '+u.spread);
   if(scoped) throw new Error('still scoped after changing map');
@@ -170,7 +170,7 @@ ok &= show("the Repeating Crossbow is sighted, and the sight's steadying never o
   // off the tracers the weapon really fires: aim down a fixed bearing, empty a magazine each way, and
   // compare how far the worst bolt strays from that bearing.
   enterXiangyangWorld('t');
-  weapons = chinaWeapons; selectWeapon(1);
+  weapons = chinaWeapons; selectWeapon(0);
   camera.position.set(0, 1.7, 22); yaw = targetYaw = 0; pitch = targetPitch = 0;
   camera.rotation.set(0, 0, 0, 'YXZ');
   player.alive = true; player.hp = player.maxHp;
@@ -499,7 +499,7 @@ ok &= show("both of Xiangyang's spawn grounds are clear, each at its own height"
 """))
 
 ok &= show("the commander's strike is thrown by the real trebuchet, at the marked ground", run("""
-  gameStarted = true; var wasGod = godMode; godMode = true;
+  gameStarted = true; var wasDev = devMode; devMode = true;
   var d = {name:'China', legs:CHINA_LEGS};
   jumpToDestStage(d, 0, XIANGYANG_WAVES.length);
   var boss = bots.filter(function(b){ return b.boss; })[0];
@@ -526,7 +526,7 @@ ok &= show("the commander's strike is thrown by the real trebuchet, at the marke
   // and it must NOT be the idle default, which throws at the wall bay far behind
   if(Math.abs(xyTreb.flight.z1 - XY_WALL_Z) < 0.5)
     throw new Error('it threw at the wall on its idle clock rather than at the marked ground');
-  godMode = wasGod;
+  devMode = wasDev;
   return 'signalled, loosed, and the stone is on its way to the marked ground';
 """))
 
@@ -564,7 +564,7 @@ ok &= show("the Siege Commander stands on the rubble of a wall that is already d
 
 
 ok &= show("the whole trip plays through: Xiangyang hands on to Lin'an, and Lin'an sends you home", run("""
-  gameStarted = true; var wasGod = godMode; godMode = true;
+  gameStarted = true; var wasDev = devMode; devMode = true;
   // China is now the road that opens the endgame: the Palace Marshal falling normally arms 'agesgate' and takes the
   // player straight to the Sum of Ages instead of home to Cairo. That handoff is finalcheck.py's subject, and
   // letting it fire in here would spawn the final boss inside this test's own kill loop. campaignComplete
@@ -605,7 +605,7 @@ ok &= show("the whole trip plays through: Xiangyang hands on to Lin'an, and Lin'
   buyTicket(card);
   if(balance() !== before) throw new Error('a completed road was sold again, for '+(before-balance())+' stars');
   if(tripDest) throw new Error('a completed road started a second trip');
-  godMode = wasGod; campaignComplete = wasComplete;
+  devMode = wasDev; campaignComplete = wasComplete;
   return 'Xiangyang -> Lin\\'an -> home, and the card reads walked and cannot be re-sold';
 """))
 

@@ -46,12 +46,12 @@ for name in sys.argv[2].split(','):
     G = Game(port=9610)
     try:
         G.g(BOT % WHO[name])
-        G.g("window.__dmg = 0; window.__by = {}; window.__dp = damagePlayer; damagePlayer = function(d, f){ if(d < 9000 && player.alive && !godMode){ __dmg += d; let k = 'other'; if(f){ let best = 1e9; bots.forEach(b => { const q = Math.hypot(b.mesh.position.x-f.x, b.mesh.position.z-f.z); if(q < best){ best = q; k = b.skin; } }); } __by[k] = (__by[k]||0) + d; } __dp(d, f); }; 0")
+        G.g("window.__dmg = 0; window.__by = {}; window.__dp = damagePlayer; damagePlayer = function(d, f){ if(d < 9000 && player.alive && !devMode){ __dmg += d; let k = 'other'; if(f){ let best = 1e9; bots.forEach(b => { const q = Math.hypot(b.mesh.position.x-f.x, b.mesh.position.z-f.z); if(q < best){ best = q; k = b.skin; } }); } __by[k] = (__by[k]||0) + d; } __dp(d, f); }; 0")
         # a chat command ('/tp 2', '/tp nile', '/tp china 2 1') or any game call ("restartStage('boss', 1)")
         if GO.startswith('/'): G.g("chatRun(%s); closeChat(); tutStep = -1; 0" % json.dumps(GO))
         elif GO != 'start': G.g("%s; tutStep = -1; 0" % GO)
         if os.environ.get('WEAPON'): G.g("selectWeapon(%s); 0" % os.environ['WEAPON'])
-        G.g("godMode = false; 0")
+        G.g("devMode = false; 0")
         st0 = G.g(STAGE)
         t = 0; minhp = 100; res = None
         while t < 240:

@@ -98,6 +98,23 @@ v1.5.0 (this upload):
 - Jumping works the way it looks: anything low enough can be jumped over or landed on (crates, kerbs, benches, stair rails used
   to be walls to the sky), a jump keeps its arc past the edge of a roof or a stair, tight corners no longer shake the
   player, and the jump is a little higher
+- Every weapon is remade in one style, the Dane Axe's: smooth wooden shafts with leather wraps and gold rings, and chunky stepped
+  blocks where the work is done, with a bright edge. Same damage, speed and ammo as before.
+- The khopesh is modelled on the bronze ones in museums: ebony in a short handle, a straight shank, and a curved blade sharp on
+  the outside, with a little hook at the tip
+- Giza is rebuilt: plain coursed limestone walls on a granite foot, tapered rose granite obelisks with signs cut down them, a
+  winged sun over the gate, and a new temple, tombs, houses, columns, pool and palms. The Nile crossing now runs at the same golden hour, past a river temple, a village and the
+  pyramids, under a painted sail.
+- Every melee weapon has real swings of its own (cuts, chops, stabs, a shield bash) with a streak off the edge and a moment
+  of bite when it lands; enemies rock back when hit, and their own blows cross your view so you see them coming.
+- The Aztec shield comes up in front of you when you raise it, where it used to slide away to the side.
+- The was-sceptre is a new model, held upright: the god's animal in profile with its drooping snout and square ears, a forked
+  foot, and the magic glowing under its chin
+- The blowgun is slimmer, with a proper bone and jade sight, red cord, and its spare darts tied to the cane
+- The Hunnish bow's string stays tied to its tips and pulls back into a V as you draw, and the limbs bend toward you
+- Held weapons no longer throw dark triangles of shadow across their own blades
+- Weapons sit in the same order everywhere: 1 is the one you aim with, 2 melee, 3 the other. After a death you come back
+  holding the weapon you held, with full ammo, on the trips as well as at home
 - Health comes back a little slower: after 3 seconds, not 2.5
 - Fairer fights: the three bosses of the campaign fire slower and hit softer than they did, each harder than the last, and
   the waves of Greece and Rome hit softer too

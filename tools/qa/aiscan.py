@@ -81,9 +81,9 @@ part, parts = [int(v) for v in os.environ.get('PART', '0/1').split('/')]
 G = Game(907, 510, port=int(os.environ.get('PORT', '9681')) + part)   # two runs on one port would drive the same page
 report = {}
 try:
-    nw = G.g("WAVES.length")
+    nw = G.g("COMBAT_WAVES")
     dests = json.loads(G.g("JSON.stringify(DESTINATIONS.filter(d=>d.legs&&d.legs.length).map(d=>({name:d.name.toLowerCase(), legs:d.legs.map(l=>({w:l.waves.length, boss:!!l.boss}))})))"))
-    stages = [("chatRun('/tp %d')" % (i+1)) for i in range(nw)] + ["chatRun('/tp nile')"] + ["restartStage('boss', %d)" % n for n in (1, 3, 5)]
+    stages = [("chatRun('/tp %d')" % (i+1)) for i in range(nw)] + ["chatRun('/tp cairo')", "chatRun('/tp nile')"] + ["restartStage('boss', %d)" % n for n in (1, 3, 5)]
     for d in dests:
         for li, l in enumerate(d['legs']):
             stages += ["chatRun('/tp %s %d %d')" % (d['name'], li+1, w+1) for w in range(l['w'])]
@@ -91,7 +91,7 @@ try:
     if os.environ.get('ONLY'): stages = [s for s in stages if any(k in s for k in os.environ['ONLY'].split(','))]
     for st in stages[part::parts]:
         n0 = len(G.p.errors)
-        G.g("%s; if(typeof closeChat==='function') closeChat(); godMode = true; tutStep = -1; 0" % st)
+        G.g("%s; if(typeof closeChat==='function') closeChat(); devMode = true; tutStep = -1; 0" % st)
         G.g(PROBE)
         G.run(150, aim=False)                      # let a wave rise / settle before watching
         samples = []

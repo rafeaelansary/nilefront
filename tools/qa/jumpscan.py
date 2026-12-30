@@ -128,7 +128,7 @@ G = Game(907, 510, port=int(os.environ.get('PORT', '9660')) + a); rep = {}   # +
 try:
     for name, go in MAPS:
         t0 = time.time()
-        G.g("inNileArea = false; player.alive = true; player.hp = 100; %s; if(typeof closeChat==='function') closeChat(); godMode = false; tutStep = -1; 0" % go); G.run(12, aim=False)
+        G.g("inNileArea = false; player.alive = true; player.hp = 100; %s; if(typeof closeChat==='function') closeChat(); devMode = false; tutStep = -1; 0" % go); G.run(12, aim=False)
         G.g("solidifyLive(); 0"); G.g(JS); r = rep[name] = json.loads(G.g("__js.run()"))
         print('%-13s low obstacles %3d: invisible walls %3d, cleared %3d of %3d runs | lurches %3d  snaps %3d  head %2d  stuck %2d | of %d spots: no way back %d, inside something %d, ground only a jump reaches %d  (%.0fs)' % (name, r['low'], r['walls'], r['cleared'], r['runs'], r['lurch'], r['snap'], r['head'], r['stuck'], r['spots'], r['trap'], r['inside'], r['beyond'], time.time()-t0), flush=True)
         if os.environ.get('V'): print('      walls', r['wallAt'], 'fuzz', [a for a in r['at'] if a[0] != 'out'], 'trap', r['trapAt'], 'inside', r['insideAt'], 'beyond', r['beyondAt'], flush=True)

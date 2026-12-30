@@ -74,7 +74,6 @@ globalThis.__builders = {
   makeMedusa: typeof makeMedusa==='function' ? makeMedusa : null,
   makeHydra: typeof makeHydra==='function' ? makeHydra : null,
   makeChampion: typeof makeChampion==='function' ? makeChampion : null,
-  makeIfritKing: typeof makeIfritKing==='function' ? makeIfritKing : null,
   makeSwampStalker: typeof makeSwampStalker==='function' ? makeSwampStalker : null,
   makeWereJaguar: typeof makeWereJaguar==='function' ? makeWereJaguar : null,
   makeMonolithVanguard: typeof makeMonolithVanguard==='function' ? makeMonolithVanguard : null,
@@ -109,9 +108,6 @@ globalThis.__builders = {
   makeWarHoundUnit: typeof makeWarHoundUnit==='function' ? makeWarHoundUnit : null,
   makeManticore: typeof makeManticore==='function' ? makeManticore : null,
   makeBasilisk: typeof makeBasilisk==='function' ? makeBasilisk : null,
-  makeIfrit: typeof makeIfrit==='function' ? makeIfrit : null,
-  makeGhoul: typeof makeGhoul==='function' ? makeGhoul : null,
-  makeRoc: typeof makeRoc==='function' ? makeRoc : null,
   makeDraugr: typeof makeDraugr==='function' ? makeDraugr : null,
   makeWarg: typeof makeWarg==='function' ? makeWarg : null,
   makeNisse: typeof makeNisse==='function' ? makeNisse : null,
@@ -181,7 +177,6 @@ globalThis.__worlds = {};
  ['nileWorld','nileColliders','heightZonesNone'],
  ['hydraArena','hydraColliders','heightZonesNone'],
  ['colosseumArena','colosseumColliders','heightZonesNone'],
- ['ifritArena','ifritColliders','heightZonesNone'],
  ['nileBankWorld','nileBankColliders','heightZonesNone'],
  ['agesArena','agesArenaColliders','heightZonesNone']].forEach(function(pair){
   var g=null, c=null, z=null;
@@ -207,7 +202,7 @@ globalThis.__airborne = (function(){
   return out.length ? out : null;
 })();
 globalThis.__loadouts = {};
-['originalWeapons','pyramidWeapons','nileWeapons','greekWeapons','romanWeapons','islamicWeapons','mexicoWeapons','aztecWeapons','swedenWeapons','chinaWeapons'].forEach(function(n){
+['pyramidWeapons','nileWeapons','greekWeapons','romanWeapons','islamicWeapons','mexicoWeapons','aztecWeapons','swedenWeapons','chinaWeapons'].forEach(function(n){
   try { globalThis.__loadouts[n] = eval(n); } catch(e) {}
 });
 """
@@ -220,7 +215,6 @@ ACTORS = [
     ("makeColossus", "b=>b()",                              3.10, 0.00, "Colossus  (Boss I)"),
     ("makeHydra",    "b=>b()",                              2.20, 0.00, "Hydra     (Boss II)"),
     ("makeChampion", "b=>b()",                              2.30, 0.00, "Champion  (Boss III)"),
-    ("makeIfritKing","b=>b()",                              2.00, 0.00, "IfritKing (Boss IV)"),
     ("makeMummy",    "b=>b()",                              1.00, 0.00, "Mummy"),
     ("makeJackal",   "b=>b()",                              1.00, 0.00, "Jackal"),
     ("makeScarab",   "b=>b()",                              0.85, 0.00, "Scarab swarm"),

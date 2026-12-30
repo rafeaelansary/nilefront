@@ -17,12 +17,12 @@ try:
     if os.environ.get('THROTTLE'): G.p.call('Emulation.setCPUThrottlingRate', rate=float(os.environ['THROTTLE']))   # a phone's CPU
     G.g(MEAS)
     places = [('giza w1', None), ('nile', "chatRun('/tp nile')"), ('wave2', "chatRun('/tp 2')"), ('tomb', "restartStage('boss', 1)"), ('greece', "chatRun('/tp 3')"), ('rome', "chatRun('/tp 5')"),
-              ('cairo hub', "chatRun('/tp 7')"), ('mexico', "chatRun('/tp mexico 1 1')"), ('birka', "chatRun('/tp sweden 1 1')"), ('xiangyang', "chatRun('/tp china 1 1')"),
+              ('cairo hub', "chatRun('/tp cairo')"), ('mexico', "chatRun('/tp mexico 1 1')"), ('birka', "chatRun('/tp sweden 1 1')"), ('xiangyang', "chatRun('/tp china 1 1')"),
               ('linan w1', "chatRun('/tp china 2 1')"), ('linan boss', "chatRun('/tp china 2 boss')")]
     if os.environ.get('ONLY'): places = [x for x in places if x[0] in os.environ['ONLY'].split(',')]
     for name, go in places:
         if go: G.g("%s; closeChat(); tutStep = -1; 0" % go)
-        G.g("godMode = true; 0"); G.g('__meas(90)')
+        G.g("devMode = true; 0"); G.g('__meas(90)')
         a = json.loads(G.g('__meas(240)'))
         print('%-10s %5.1f ms (p95 %5.1f, max %4d)  render %5.1f | draws %4d' % (name, a['total'], a['p95'], a['max'], a['render'], a['calls']), flush=True)
     print('errors:', G.p.errors[:5], flush=True)

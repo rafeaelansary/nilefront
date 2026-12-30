@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import Game
 G = Game(port=9660)
 try:
-    G.g("godMode = true; chatRun('/tp 2'); closeChat(); tutStep = -1; 0")
+    G.g("devMode = true; chatRun('/tp 2'); closeChat(); tutStep = -1; 0")
     G.run(240, aim=False)
     before = G.g("JSON.stringify({stage: currentStage(), wave: waveIdx, era: currentEra, save: store.get('nf_save') ? 'yes' : 'no'})")
     print('before reload:', before)

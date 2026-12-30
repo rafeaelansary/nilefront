@@ -28,7 +28,7 @@ PROBE = r"""(()=>{ const S = {}; const prev = new Map(); const cx = camera.posit
 G = Game(640, 400, port=9748)
 try:
     for st in sys.argv[1:]:
-        G.g("%s; if(typeof closeChat==='function') closeChat(); godMode = true; tutStep = -1; 0" % st)
+        G.g("%s; if(typeof closeChat==='function') closeChat(); devMode = true; tutStep = -1; 0" % st)
         G.run(120, aim=False)
         print('%-26s %s' % (st, G.g(PROBE % ('true' if os.environ.get('MOVE') else 'false'))), flush=True)
 finally:

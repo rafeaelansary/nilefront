@@ -12,7 +12,7 @@ JS = r"""
 window.__texscan = function(){
   const names = {pyramidOverworld,greekOverworld,romanOverworld,islamicOverworld,mexicoOverworld,aztecOverworld,aztecMarketOverworld,
     swedenOverworld,ladogaOverworld,fjordWorld,xiangyangWorld,linanWorld,pyramidDungeon,nileWorld,hydraArena,colosseumArena,
-    ifritArena,nileBankWorld,agesArena};
+    nileBankWorld,agesArena};
   let G = null, wn = '?'; for(const k in names) if(names[k].parent === scene){ G = names[k]; wn = k; }
   if(!G) return JSON.stringify({world: '?', bad: []});
   const out = [], p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
@@ -60,7 +60,7 @@ if __name__ == '__main__':
     report = {}
     try:
         for name, go in M:
-            G.g("%s; if(typeof closeChat==='function') closeChat(); tutStep = -1; godMode = true; 0" % go)
+            G.g("%s; if(typeof closeChat==='function') closeChat(); tutStep = -1; devMode = true; 0" % go)
             G.run(30, aim=False)
             G.g(JS)
             r = json.loads(G.g('__texscan()'))

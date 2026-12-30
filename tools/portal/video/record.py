@@ -13,7 +13,7 @@ into the preview. This plays the real portal build in headless Chrome on the rea
   replaced before the page loads, and each frame advances the game exactly 1/30 s and is then captured. The
   capture is slower than real time, but the video is smooth and identical run to run.
 - The player is a small aim script: it turns toward the nearest enemy it can see at a human rate, walks
-  in, strafes a little, and fires once lined up. God mode and infinite ammo keep a clip from ending on a
+  in, strafes a little, and fires once lined up. Dev mode and infinite ammo keep a clip from ending on a
   death or a reload; instant kills are on in the wave clips and off for the bosses, so a boss fight looks
   like one.
 - Each segment is one place in the game, reached with the game's own /tp command, warmed up off camera so
@@ -45,9 +45,9 @@ SEGMENTS = [
     dict(name='nile',         go="chatRun('/tp nile')",           at=(0, -3.4), yaw=None, warm=60, frames=80, insta=True,  weapon=0, walk=False, stage=False, face='nearest'),
     dict(name='colosseum',    go="chatRun('/tp 6'); bots.forEach(b=>{ if(b.alive) damageBot(b,1e9,b.mesh.position); })",
                                                                   at=None,      yaw=None, warm=150, frames=85, insta=False, weapon=0, walk=False, stage=False, standoff=True),
-    dict(name='tenochtitlan', go="chatRun('/tp mexico 2 1')",     at=None,      yaw=None, warm=20, frames=80, insta=True,  weapon=0, walk=False, stage=True),
-    dict(name='birka',        go="chatRun('/tp sweden 1 1')",     at=None,      yaw=None, warm=20, frames=80, insta=True,  weapon=0, walk=True,  stage=True),
-    dict(name='xiangyang',    go="chatRun('/tp china 1 1')",      at=None,      yaw=None, warm=40, frames=80, insta=True,  weapon=0, walk=True,  stage=False),
+    dict(name='tenochtitlan', go="chatRun('/tp mexico 2 1')",     at=None,      yaw=None, warm=20, frames=80, insta=True,  weapon=1, walk=False, stage=True),
+    dict(name='birka',        go="chatRun('/tp sweden 1 1')",     at=None,      yaw=None, warm=20, frames=80, insta=True,  weapon=1, walk=True,  stage=True),
+    dict(name='xiangyang',    go="chatRun('/tp china 1 1')",      at=None,      yaw=None, warm=40, frames=80, insta=True,  weapon=1, walk=True,  stage=False),
     dict(name='fjord',        go="chatRun('/tp sweden 2 boss')",  at=None,      yaw=None, warm=80, frames=80, insta=False, weapon=2, walk=False, stage=False, standoff=True),
 ]
 
@@ -262,7 +262,7 @@ def record(W, H, cover, out_mp4):
         step = 'window.__step(%f)' % (1000.0 / FPS)
         n = 0
         for sg in SEGMENTS:
-            p.game("%s; closeChat(); godMode = true; gk7q.a = true; gk7q.b = %s; tutStep = -1; tipEl.classList.remove('on'); selectWeapon(%d); 0"
+            p.game("%s; closeChat(); devMode = true; gk7q.a = true; gk7q.b = %s; tutStep = -1; tipEl.classList.remove('on'); selectWeapon(%d); 0"
                    % (sg['go'], 'true' if sg['insta'] else 'false', sg['weapon']))
             if sg['at']:
                 p.game("placePlayerAt(new THREE.Vector3(%f, 1.7, %f)); 0" % sg['at'])
