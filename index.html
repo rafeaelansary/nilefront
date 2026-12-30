@@ -16183,8 +16183,20 @@ function makeTroll(){
   b(0.56,0.26,0.42, hide,    0,0.70,0);             // pelvis
   b(0.62,0.20,0.48, hideWrp, 0,0.78,0);             // the hide wrap, over it
   b(0.66,0.36,0.50, hide,    0,0.99,0);             // the gut, and there is a lot of it
-  [0,1].forEach(i=> b(0.44-i*0.12,0.08,0.06, hideDk, 0,1.05-i*0.15,0.27));   // its folds, stepped proud
+  b(0.32,0.08,0.06, hideDk, 0,0.90,0.27);           // a fold of it, stepped proud
   b(0.74,0.34,0.46, hide,    0,1.31,0.05);          // chest, carried forward of the hips — the hunch
+  // ---- the blue stone: his one weak spot (see gemHit()). In the middle of his chest and no higher, or the jaw hides it. Lit from
+  // inside, light down one side and dark down the other so that it reads as cut
+  const gem=new THREE.Group(); gem.position.set(0,1.12,0.32); gem.scale.set(0.425,0.425,0.85); g.add(gem);
+  { const lit=c=>new THREE.MeshBasicMaterial({color:c,fog:false}), tones=[0x8fd0ff,0x3f97f2,0x1f5fc4,0xe6f6ff].map(lit), dark=lit(0x0a1830), vein=lit(0x2f6fb8);
+    const q=(w,h,d,mat,x,y,z)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); gem.add(m); return m; };
+    [[0.32,0.20],[0.24,0.30]].forEach(([w,h],i)=>{ q(w,h,0.08,granDk,0,0,-0.044+i*0.006).castShadow=true; });     // the rock it grew in
+    [[0.105,0.050],[0.063,0.084],[0.021,0.104],[-0.021,0.099],[-0.063,0.078],[-0.105,0.044]].forEach(([y,w],i)=>{   // stepped courses, three faces to each
+      const e=w*0.56, d=i%2?0.062:0.072; q(e*2,0.043,d+0.012,tones[1],0,y,0.024); [-1,1].forEach(sd=>q(w-e,0.043,d,tones[sd<0?0:2],sd*(w+e)/2,y,0.020)); });
+    q(0.040,0.040,0.016,tones[3],-0.030,0.052,0.066); q(0.020,0.020,0.016,tones[3],-0.052,0.014,0.064);
+    [[-0.185,0.060],[0.190,0.020],[-0.180,-0.050],[0.178,-0.085]].forEach(([x,y],i)=>{ const o=q(0.075,0.016,0.030,vein,x,y,-0.052); o.rotation.z=(i%2?1:-1)*(y>0?0.5:-0.6); });
+    const cracks=[[0.075,0.012,0.060,0.4],[0.070,-0.004,0.000,-0.6],[0.080,0.006,-0.060,0.5],[0.060,0.050,0.010,1.2]].map(([h,x,y,r],i)=>{ const o=q(0.014,h,0.014,dark,x,y,0.074+i*0.004); o.rotation.z=r; o.visible=false; return o; });
+    gem.userData={tones, cracks, vein}; g.userData.gem=gem; }
   [-1,1].forEach(sd=> b(0.30,0.28,0.40, hide, sd*0.36,1.487,0.05));          // shoulders, riding high
 
   // ---- the granite: shoulder caps, a slab across the back, and lichen taking hold on all of it ----
@@ -18057,8 +18069,9 @@ function makeXiphos(){
   K.blade([0.030,0.036,0.043,0.049,0.054,0.058,0.060,0.058,0.052,0.043,0.031,0.018,0.008].map((w,i)=>[0.254+i*H,-w,w]),H,0.032,['bzMd','bz','bzLt'],[-1,1]);
   box(0.016,0.345,0.042,'bzDk',0,0.415,0);
   K.bake();
-  g.userData={muzzleZ:0,muzzleY:0,pos:new THREE.Vector3(0.22,-0.24,-0.42),recoil:0.12,name:'Xiphos',
-    blows:['cut','back','stab'], blowT:0.36, edge:[0,0.67,0.25],
+  g.scale.setScalar(0.84);
+  g.userData={muzzleZ:0,muzzleY:0,pos:new THREE.Vector3(0.23,-0.320,-0.42),recoil:0.12,name:'Xiphos',
+    blows:['cut','back','stab'], blowT:0.36, edge:[0,0.56,0.21],
     melee:true, range:2.2, damage:120, fireRate:0.3};
   return g;
 }
@@ -18136,8 +18149,9 @@ function makePugio(){
   K.blade([0.038,0.049,0.047,0.040,0.034,0.034,0.038,0.036,0.027,0.016,0.008].map((w,i)=>[0.231+i*H,-w,w]),H,0.034,['steelMd','steel','silver'],[-1,1]);
   box(0.015,0.290,0.044,'steelDk',0,0.366,0);
   K.bake();
-  g.userData={muzzleZ:0,muzzleY:0,pos:new THREE.Vector3(0.22,-0.24,-0.42),recoil:0.1,name:'Pugio',
-    blows:['stab','cut','back'], blowT:0.30, edge:[0,0.57,0.25],
+  g.scale.setScalar(0.90);
+  g.userData={muzzleZ:0,muzzleY:0,pos:new THREE.Vector3(0.23,-0.312,-0.42),recoil:0.1,name:'Pugio',
+    blows:['stab','cut','back'], blowT:0.30, edge:[0,0.51,0.225],
     melee:true, range:1.6, damage:95, fireRate:0.22};
   return g;
 }
@@ -18172,8 +18186,9 @@ function makeScimitar(){
   K.blade(wide.map((w,i)=>{ const t=i/(N-1), out=0.012-0.150*t*t; return [0.216+i*H, out+0.022-w+(i>10?0.010:0), out+0.022]; }),H,0.026,['steelMd','steel','silver']);
   for(let i=0;i<7;i++){ const t=i/(N-1); box(0.008,H*1.04,i%2?0.024:0.032,'ring',0.012-0.150*t*t-0.006,0.216+i*H,0); }   // a line of gold inlay up the first half
   K.bake();
-  g.userData={muzzleZ:0,muzzleY:0,pos:new THREE.Vector3(0.22,-0.24,-0.42),recoil:0.1,name:'Saif',
-    blows:['cut','back'], blowT:0.30, edge:[-0.06,0.60,0.24],
+  g.scale.setScalar(0.91);
+  g.userData={muzzleZ:0,muzzleY:0,pos:new THREE.Vector3(0.23,-0.304,-0.42),recoil:0.1,name:'Saif',
+    blows:['cut','back'], blowT:0.30, edge:[-0.055,0.545,0.22],
     melee:true, range:1.7, damage:160, fireRate:0.2};
   return g;
 }
@@ -18540,22 +18555,22 @@ function makeHunnishBow(){
 // is the hybrid jab the Atlatl already established, so a nisse that has got inside your reach is dealt
 // with by the same button rather than by a second weapon.
 function makeThrowingSeax(){
-  const K=bench(), {g,box,lie}=K;
-  // one knife: straight along its sharp lower edge, the back stepping down to meet it at the point
-  const knife=(tall,L)=>{ const n=tall.length, H=L/n; lie(0.0165,0.0180,0.135,'haft',0.088); lie(0.0205,0.0205,0.050,'leather',0.088); box(0.034,0.042,0.026,'bone',0,0,0.164); box(0.026,0.030,0.012,'boneDk',0,0,0.182); box(0.038,0.046,0.016,'ring',0,0,0.014);
-    tall.forEach((h,i)=>{ const z=-H*(i+0.5)+0.006, d=i%2?0.019:0.024; box(d,h,H*1.05,i%2?'steel':'steelMd',0,-0.026+h/2,z); box(d*0.55,0.013,H*1.03,'silver',0,-0.030,z); }); };
-  knife([0.050,0.054,0.056,0.056,0.054,0.048,0.036,0.022,0.010],0.340); K.bake();
-  // the rest of the handful, fanned under it: how many show is how many are left (see animate())
+  const K=bench(), {g,box,rod}=K;
+  // one knife, standing in the hand with its flat to you: straight down its sharp edge, the back breaking at an angle to meet it at the point
+  const knife=(dk,lt,hi)=>{ const H=0.034, L=-0.030;
+    box(0.044,0.022,0.036,'bone',0,-0.088,0); box(0.034,0.012,0.030,'boneDk',0,-0.104,0); rod(0.0180,0.0195,0.130,'haft',-0.018); K.wrap(0.0225,0.066,-0.018); box(0.052,0.018,0.036,'ring',0,0.056,0);
+    K.blade([0.052,0.056,0.059,0.061,0.062,0.062,0.050,0.036,0.022,0.010].map((w,i)=>[0.082+i*H,L,L+w]),H,0.024,[dk,lt,hi],[-1]); box(0.010,H*5.4,0.030,'steelDk',0.012,0.082+H*2.4,0); };
+  const held=K.into(new THREE.Group()); held.rotation.z=0.24; g.add(held); knife('steel','silver','silver'); K.bake(held);
+  // the rest of the handful, fanned out behind it like cards: how many show is how many are left (see animate())
   const stackKnives=[];
-  [-1,1].forEach(sd=>{ for(let i=0;i<3;i++){ const k=K.into(new THREE.Group()); k.position.set(sd*(0.072+i*0.050), -0.100-i*0.030, 0.02); k.rotation.z = sd*(0.26+i*0.15); k.rotation.x = -0.12; k.scale.setScalar(0.80); g.add(k); stackKnives.push(k); knife([0.050,0.056,0.054,0.044,0.028,0.014],0.260); K.bake(k); } });
-  K.into(); box(0.200,0.046,0.080,'leather',0,-0.200,0.030); [-0.066,-0.022,0.022,0.066].forEach((x,i)=>box(0.024,0.056,0.092,i%2?'rim':'leather',x,-0.200,0.030)); box(0.040,0.040,0.012,'ring',0,-0.200,0.080); K.bake(g);
-  // -0.36: out past the point, or the thrown seax starts inside its own blade.
-  g.userData={muzzleZ:-0.36,muzzleY:0,pos:new THREE.Vector3(0.23,-0.26,-0.38),recoil:0.06,name:'Throwing Seax',
+  [-0.16,-0.56,-0.96].forEach((a,i)=>{ const k=K.into(new THREE.Group()); k.position.set(0.016+i*0.014,-0.006-i*0.010,-0.042-i*0.040); k.rotation.z=a; k.scale.setScalar(0.92); g.add(k); stackKnives.push(k); knife('steelDk','steelMd','silver'); K.bake(k); });
+  // out past the points, or the thrown seax starts inside its own blade
+  g.userData={muzzleZ:-0.24,muzzleY:0.16,pos:new THREE.Vector3(0.25,-0.265,-0.50),recoil:0.06,name:'Throwing Seax',
     damage:46, fireRate:0.13, auto:true, spread:0.020, tracer:0xd0d8e0, sfx:'knifeThrow',
     magSize:14, ammo:14, reloadTime:1.5, reloading:false, reloadT:0,
     // the close-range slash, on the same dual-mode mechanic the Atlatl uses: inside hybridRange the click
     // becomes a knife jab that spends no throwing knife at all
-    blows:['flick','flickBack'], blowT:0.28, edge:[0,0,-0.33], root:[0,0,-0.05],
+    blows:['cut','back'], blowT:0.28, edge:[-0.07,0.38,0.08],
     hybridRange:2.3, hybridMelee:62, hybridMeleeRate:0.22,
     stackKnives};
   return g;
@@ -18971,7 +18986,7 @@ const FJORD_DIFF = 1.25;   // down from 1.5: this is a duel and a boarding, not 
 // he did not fit past the mast into the lane beside your cargo, and stood amidships while you shot from the bow.
 const FJORD_BOSS = {skin:'troll', col:0x7a8074, hp:3600, scale:1.90, speed:1.05, x:-20.3, z:5.2, radius:0.90,
   name:'THE SKERRY TROLL', hud:'the troll',
-  call:'⚠ Something stands up at the black-sailed ship’s stern — stone-shouldered, amber-eyed…',
+  call:'⚠ Something stands up at the black-sailed ship’s stern — rock-shouldered, a blue stone burning in his chest…',
   intro:'THE SKERRY TROLL',
   fell:'The troll goes down on the stern deck — the fjord is quiet'};
 // Birka is the first leg and the Fjord is the second and last — it ends the trip.
@@ -19712,9 +19727,7 @@ const BLOWS = {
   chop: [[0.16, 0.50, 0.0,-0.12,-0.02, 0.15, 0.06], [0.38,-0.95, 0.0, 0.34,-0.13, 0.08,-0.10], [0.52,-1.45, 0.0, 0.42,-0.16,-0.06,-0.08]],
   stab: [[0.14,-0.75, 0.0, 0.10,-0.02, 0.03, 0.10], [0.36,-1.22, 0.0, 0.22,-0.13, 0.08,-0.20], [0.52,-1.25, 0.0, 0.22,-0.14, 0.08,-0.22]],
   bash: [[0.16, 0.12, 0.0,-0.05, 0.05,-0.03, 0.10], [0.38,-0.28, 0.1, 0.06,-0.16, 0.09,-0.26], [0.52,-0.30, 0.1, 0.06,-0.17, 0.09,-0.27]],
-  jab:  [[0.16, 0.00, 0.0, 0.00, 0.03,-0.02, 0.14], [0.38, 0.06, 0.10,0.20,-0.12, 0.08,-0.30], [0.52, 0.06, 0.10,0.20,-0.12, 0.08,-0.32]],
-  flick:    [[0.15, 0.15,-0.75, 0.0, 0.08, 0.12, 0.00], [0.40, 0.05, 0.75, 0.5,-0.14, 0.14,-0.16], [0.54, 0.00, 1.15, 0.7,-0.22, 0.08,-0.10]],
-  flickBack:[[0.15, 0.10, 0.80, 0.4,-0.16, 0.12, 0.00], [0.40, 0.05,-0.45,-0.3, 0.02, 0.14,-0.16], [0.54, 0.00,-0.85,-0.5, 0.08, 0.08,-0.10]]
+  jab:  [[0.16, 0.00, 0.0, 0.00, 0.03,-0.02, 0.14], [0.38, 0.06, 0.10,0.20,-0.12, 0.08,-0.30], [0.52, 0.06, 0.10,0.20,-0.12, 0.08,-0.32]]
 };
 const BLOW_REST = [1,0,0,0,0,0,0], TRAIL_N = 12;
 const _blowE = new THREE.Euler(0,0,0,'ZXY'), _blowQ = new THREE.Quaternion(), _restQ = new THREE.Quaternion(), _restE = new THREE.Euler(), _tv = new THREE.Vector3();
@@ -19743,7 +19756,7 @@ function blowPose(f, out){
   for(let i=1;i<7;i++) out[i] = a[i] + (b[i]-a[i])*e;
 }
 function blowQuat(P, w){
-  _blowE.set(P[1], P[2]*(w.root ? 1 : w.turn||0), P[3]); const r = w.restRot; _restE.set(r?r.x:0, r?r.y:0, r?r.z:0);
+  _blowE.set(P[1], P[2]*(w.turn||0), P[3]); const r = w.restRot; _restE.set(r?r.x:0, r?r.y:0, r?r.z:0);
   return _blowQ.setFromEuler(_blowE).multiply(_restQ.setFromEuler(_restE));
 }
 function blowTick(dt){
@@ -19773,7 +19786,7 @@ function blowTick(dt){
   for(let i=0;i<=TRAIL_N;i++){
     const u = i/TRAIL_N; blowPose(f0 + Math.max(0, f1-f0)*u, Q); const q = blowQuat(Q, w);
     for(let e=0;e<2;e++){
-      if(w.root) _tv.set(...(e ? w.root : tip)); else _tv.set(tip[0], e ? tip[2] : tip[1], 0);
+      _tv.set(tip[0], e ? tip[2] : tip[1], 0);
       _tv.applyQuaternion(q); const k = i + e*(TRAIL_N+1), c = (e ? 0.05 : 0.60)*u*u*fade;
       pos.setXYZ(k, _tv.x+Q[4], _tv.y+Q[5], _tv.z+Q[6]); col.setXYZ(k, c, c*0.95, c*0.84);
     }
@@ -21169,6 +21182,7 @@ function ensureDebris(){
   for(let i=0;i<48;i++){
     const m = new THREE.Mesh(debrisGeo, new THREE.MeshLambertMaterial({color:0xffffff}));
     m.visible = false; m.userData.v = new THREE.Vector3(); m.userData.life = 0; m.userData.noBake = true;
+    m.raycast = () => {};   // a flying chip stops no shot: the next one at the same spot used to be lost on them
     scene.add(m); debrisPool.push(m);
   }
 }
@@ -22940,6 +22954,10 @@ const SFX = (function(){
       tone(t+0.26,0.16,'square',180,70,0.09);
     },
     // something breaking up out of the sand: a soft low rumble and a hiss of grains, fainter with distance
+    // the troll's stone struck: a ring of glass over a dull crack
+    gem(){ if(!actx)return; const t=actx.currentTime;
+      tone(t,0.50,'triangle',1480,1210,0.11,{send:true}); tone(t+0.01,0.34,'triangle',2217,1850,0.06,{send:true}); noise(t,0.10,'bandpass',900,0.16,0.9,300);
+    },
     // a headshot: the hit's tick with a bright metallic ping over it
     headshot(){ if(!actx)return; const t=actx.currentTime;
       tone(t,0.06,'square',2400,1800,0.05); tone(t+0.01,0.18,'triangle',3100,3000,0.06,{send:true}); noise(t,0.05,'highpass',5200,0.05,1.2,4000);
@@ -23112,7 +23130,7 @@ function fire(){
     SFX.knife(1.2);
     camera.getWorldDirection(_fwd);
     const hit = firstHit(camera.position, _fwd, w.hybridRange);
-    if(hit && hit.bot){ const hm = headMul(hit.bot, hit.point); damageBot(hit.bot, gk7q.b?1e9:w.hybridMelee*hm, hit.point); showHitmarker(); if(hm > 1) headshotFx(); else SFX.hitmark(); blowLands(hit.bot, hit.point, w); }
+    if(hit && hit.bot){ const H = hitOn(hit.bot, w.hybridMelee, hit.point); damageBot(hit.bot, gk7q.b?1e9:H.dmg, hit.point); showHitmarker(); hitFx(hit.bot, H.mark, hit.point); blowLands(hit.bot, hit.point, w); }
     swingBlow(w, !!(hit && hit.bot));
     return;                      // a jab spends no dart, which is the point of carrying it
   }
@@ -23150,6 +23168,8 @@ function fire(){
         const ca=Math.cos(a), sa=Math.sin(a);
         dirs.push(new THREE.Vector3(_fwd.x*ca + _fwd.z*sa, _fwd.y, -_fwd.x*sa + _fwd.z*ca).normalize());
       }
+      // each man is struck where the sweep first meets him, which on the troll is an arm: aimed at his stone, it is the stone
+      const aimed = firstHit(camera.position, _fwd, reach); if(aimed && gemHit(aimed.bot, aimed.point)) dirs.unshift(_fwd);
     } else dirs.push(_fwd);
     const struck = [];
     for(const d of dirs){
@@ -23163,7 +23183,7 @@ function fire(){
       // and armour" is a real property of the target rather than just a bigger number on the weapon.
       const armoured = !!(hit.bot.armoured || hit.bot.boss);
       const meleeDmg = w.armourPierce && armoured ? w.damage * w.armourPierce : w.damage;
-      { const hm = headMul(hit.bot, hit.point); damageBot(hit.bot, gk7q.b?1e9:meleeDmg*hm, hit.point); if(hm > 1) headshotFx(); }
+      { const H = hitOn(hit.bot, meleeDmg, hit.point); damageBot(hit.bot, gk7q.b?1e9:H.dmg, hit.point); if(H.mark !== true) hitFx(hit.bot, H.mark, hit.point); }
       showHitmarker(); SFX.hitmark(); blowLands(hit.bot, hit.point, w);
       if(w.lifesteal && wasAlive && !hit.bot.alive && player.alive){
         player.hp = Math.min(player.maxHp, player.hp + w.lifesteal);
@@ -23225,7 +23245,7 @@ function fire(){
     let bestDir=null, bestAng=THREE.MathUtils.degToRad(3);
     for(const b of bots){
       if(!b.alive || !b.mesh || b.dormant) continue;
-      const toB = b.mesh.position.clone(); toB.y += 1.0; toB.sub(camera.position);
+      const toB = b.mesh.position.clone(); toB.y += 1.0; if(b.mesh.userData.gem) b.mesh.userData.gem.getWorldPosition(toB); toB.sub(camera.position);
       const dist = toB.length(); if(dist>70) continue;
       toB.normalize();
       const ang = Math.acos(THREE.MathUtils.clamp(_fwd.dot(toB),-1,1));
@@ -23249,12 +23269,12 @@ function fire(){
   const land = (bot, dmg, pt, mark) => queueHit(spd ? mw.distanceTo(pt)/spd : 0, ()=>{
     if(!bot.alive) return;
     damageBot(bot, dmg, pt);
-    showHitmarker(); if(mark === 'head') headshotFx(); else if(mark) SFX.hitmark();
+    showHitmarker(); hitFx(bot, mark, pt);
   });
   if(hit && hit.bot){
     // judged where it struck, now: the head may have moved by the time a projectile arrives
-    const hm = headMul(hit.bot, hit.point);
-    land(hit.bot, shotDmg*hm, hit.point, hm > 1 ? 'head' : true);
+    const H = hitOn(hit.bot, shotDmg, hit.point);
+    land(hit.bot, H.dmg, hit.point, H.mark);
     // ---- pierce: a fully-drawn bodkin carries on through ----
     // Re-cast from just past each body it passes through, ignoring the ones already hit, so a lined-up
     // rank is punched through rather than stopping at the first man. Damage falls off per body so this
@@ -23850,6 +23870,28 @@ function headJoint(ud){
 }
 function headHit(bd, pt){ return !!(bd && bd.head && pt && bd.mesh && bd.head.containsPoint(bd.mesh.worldToLocal(pt.clone()))); }
 function headMul(bd, pt){ return headHit(bd, pt) ? (bd.boss ? HEAD_MUL_BOSS : HEAD_MUL) : 1; }
+// THE WEAK SPOT: a stone in the chest (only the Skerry Troll has one). Whatever weapon finds it, it costs him a quarter of all the health he
+// has, so four finish him. Judged by where the blow met the stone's own box, wherever his chest has leaned to
+const GEM_HITS = 4, GEM_BLUE = [0x8fd0ff,0x3f97f2,0x1f5fc4];
+function gemHit(bd, pt){
+  const G = bd && bd.mesh && bd.mesh.userData.gem; if(!G || !pt) return false;
+  const p = G.worldToLocal(pt.clone()); return Math.abs(p.x) <= 0.165 && Math.abs(p.y) <= 0.165 && p.z > -0.06 && p.z < 0.12;
+}
+// what a weapon's `dmg` comes to where it landed; mark says what to show for it
+function hitOn(bd, dmg, pt){
+  if(gemHit(bd, pt)) return {dmg:Math.max(dmg, bd.maxHp/GEM_HITS), mark:'gem'};
+  const hm = headMul(bd, pt); return {dmg:dmg*hm, mark:hm > 1 ? 'head' : true};
+}
+function hitFx(bd, mark, pt){
+  if(mark === 'gem') gemFx(bd, pt); else if(mark === 'head') headshotFx(); else if(mark) SFX.hitmark();
+}
+// every blow puts one more crack in it and some of its light out
+function gemFx(bd, pt){
+  const u = bd.mesh.userData.gem.userData;
+  headshotFx(); SFX.gem(); shakeAmt = Math.max(shakeAmt, 0.16);
+  for(let i=0;i<10;i++) chip(pt.x, pt.y, pt.z, 0.025+Math.random()*0.035, GEM_BLUE[i%3], 4.2, 1.2+Math.random()*2.4, bd.groundY||0, 0.6);
+  u.hits = (u.hits||0) + 1; u.cracks.forEach((o,i) => { o.visible = i < u.hits; });
+}
 function headshotFx(){ SFX.headshot(); if(hitmark){ hitmark.classList.add('head'); clearTimeout(headshotFx.t); headshotFx.t = setTimeout(() => hitmark.classList.remove('head'), 160); } }
 function damageBot(bd, dmg, point){
   if(!bd.alive) return;
@@ -25265,6 +25307,10 @@ function animate(){
     //     the Mound King's dark phase used to tune. armourPierce already answers it at full strength
     //     without a mechanic of its own: damageBot() doubles the Dane Axe against anything with
     //     `boss:true`, the same as every other boss in the game.
+    if(ud.gem){
+      const u = ud.gem.userData, k = u.hits ? 0.88 - 0.16*Math.min(3,u.hits) + 0.10*Math.sin(t*9)*Math.sin(t*2.3) : 0.86 + 0.14*Math.sin(t*2.6);
+      GEM_BLUE.forEach((c,i) => u.tones[i].color.setHex(c).multiplyScalar(k)); u.vein.color.setHex(0x2f6fb8).multiplyScalar(k);
+    }
     if(b.boss && b.skin==='troll' && player.alive){
       const raging = b.hp <= b.maxHp*0.5;
       if(raging && !b.enraged){

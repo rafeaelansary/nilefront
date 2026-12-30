@@ -20,6 +20,7 @@ Upload `tools/portal/dist/NILEFRONT-v<version>-playgama.zip`. It holds three fil
   translated, and untranslated text is one of their most common rejection reasons.
 - **Orientation:** Landscape. On a phone held upright the game asks the player to rotate.
 - **Covers:**
+  - (All deleted 2026-12-30 (they showed the old game); remake them before submitting with `make_covers.py`)
   - Landscape 1920×1080: `tools/portal/covers/cover_1920x1080.png`
   - Portrait 1080×1920: `tools/portal/covers/cover_1080x1920.png` (Playgama's size; CrazyGames uses 800×1200)
   - Square 800×800: `tools/portal/covers/cover_800x800.png`

@@ -389,6 +389,28 @@ ok &= show("the troll goes into a rage at half health, once, and the axe reads f
   return 'base '+baseSpeed.toFixed(2)+', enraged '+boss.speed.toFixed(2)+', axe '+(axe.damage*axe.armourPierce).toFixed(0)+' through clean';
 """))
 
+# THE STONE IN HIS CHEST. Four blows on it finish him, whatever they are dealt with; the same blows anywhere else do not.
+ok &= show("four hits on the troll's blue stone kill him, with any weapon, and only there", run("""
+  gameStarted=true;
+  var d=DESTINATIONS.filter(function(x){return x.name==='Sweden';})[0], out=[];
+  swedenWeapons.forEach(function(w){
+    jumpToDestStage(d,1,FJORD_WAVES.length);
+    var boss=bots.filter(function(b){ return b.boss; })[0], u=w.userData, dmg=u.damage*(u.armourPierce||1), keep=gemHit;
+    if(!boss.mesh.userData.gem) throw new Error('the troll has no stone');
+    gemHit=function(){ return false; };
+    var body=hitOn(boss,dmg,null).dmg; if(body !== dmg) throw new Error(u.name+' off the stone does '+body+', expected '+dmg);
+    gemHit=function(){ return true; };
+    for(var n=1;n<=4;n++){
+      if(!boss.alive) throw new Error(u.name+' killed him in '+(n-1));
+      damageBot(boss, hitOn(boss,dmg,null).dmg);
+      if(Math.abs(boss.hp-boss.maxHp*(1-n/4)) > 1e-6) throw new Error(u.name+' left him '+boss.hp+' of '+boss.maxHp+' after '+n);
+    }
+    if(boss.alive) throw new Error(u.name+' needed a fifth');
+    gemHit=keep; out.push(u.name);
+  });
+  return out.join(', ')+': a quarter of his health each, dead on the fourth';
+"""))
+
 # The whole leg, start to finish, in one run: three waves, the boss, and the road home.
 # Every piece of this is asserted somewhere above in isolation -- what this one catches is the ladder
 # coming apart at a JOIN, which is the failure no single-stage test can see.
