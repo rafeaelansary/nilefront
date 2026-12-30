@@ -113,6 +113,8 @@ v1.5.0 (this upload):
   foot, and the magic glowing under its chin
 - The blowgun is slimmer, with a proper bone and jade sight, red cord, and its spare darts tied to the cane
 - The Hunnish bow's string stays tied to its tips and pulls back into a V as you draw, and the limbs bend toward you
+- Mexico's jaguar and Sweden's wolf are rebuilt: a heavy cat with real rosettes and a jade collar, and a lean wolf with a frosted
+  mane; both snarl, lunge and lash their tails
 - The Skerry Troll has a weak spot: a blue stone in the middle of his chest. Each hit on it takes a quarter of his health, so four finish him
 - Fixed: the chips that fly off a struck enemy could stop your next shot
 - The xiphos, pugio and saif are smaller and sit lower: their points ran off the top of the screen

@@ -14820,85 +14820,79 @@ function makeSwampStalker(){
   return _mexRig(g, legL, legR, armR, armL);
 }
 
-// OLMEC WERE-JAGUAR — the were-jaguar is THE Olmec supernatural motif: a snarling cleft-headed half-man
-// half-cat. Fast and low, built to close distance in the open plaza.
+// OLMEC WERE-JAGUAR — the were-jaguar is THE Olmec supernatural motif: a snarling cat with a cleft brow. Low, long and heavy in the
+// arm, the way a jaguar is and a leopard is not. Its rosettes are painted on, one sheet for the whole animal, as the bosses' coats are;
+// a collar of jade and a little jade mask at the throat say whose animal it is.
+var _jaguarCoat;   // var, like _voxTexCache
+function jaguarCoat(){
+  if(_jaguarCoat) return _jaguarCoat;
+  const h = coatHash, rgb = coatRgb, INK = '#3a2414';
+  const fur = (base, lo, hi) => px => { for(let v=0;v<32;v+=4) for(let u=0;u<32;u+=4) px(u,v,4,4,rgb(base,0.94+h(u+base[0],v+3)*0.12)); for(let i=0;i<44;i++) px(h(i,1)*31|0,h(i,2)*30|0,1,1+(i%3),i%3 ? lo : hi); };
+  // a rosette: a broken ring of ink with the coat gone darker inside it, no two alike
+  const rosettes = (base, mid, n, R) => px => { fur(base,'rgba(120,74,28,0.22)','rgba(255,226,160,0.30)')(px); const step = 32/n;
+    for(let r=0;r<n;r++) for(let c=0;c<n;c++){ const x = (c*step + (r&1)*step/2 + h(c+3,r+1)*2 + 1)%32|0, y = r*step + h(c+7,r+5)*2 | 0;
+      px(x+1,y+1,R-2,R-2,mid); [[1,0,R-3,1],[0,1,1,R-3],[R-2,2,1,R-3],[2,R-2,R-3,1],[0,0,2,2],[R-3,R-3,2,2]].forEach(([a,b,w,k],i) => { if(h(c*5+i,r*7+1) > 0.22) px(x+a,y+b,w,k,INK); }); if(h(c+1,r+9) > 0.5) px(x+(R>>1)-1,y+(R>>1)-1,1,1,INK); } };
+  const spots = (base, n, big) => px => { fur(base,'rgba(120,74,28,0.22)','rgba(255,236,190,0.30)')(px); for(let i=0;i<n;i++) px(h(i,11)*28|0,h(i,13)*29|0,2+(h(i,4)*big|0),2+(h(i,5)*2|0),INK); };
+  return _jaguarCoat = paintCoat([
+    rosettes([214,164,88],'rgba(150,96,44,0.70)',4,7), rosettes([178,126,62],'rgba(108,68,30,0.75)',4,7),     // 0 the coat, 1 ... along the back
+    spots([240,218,172],11,2), spots([216,168,94],17,2),                                                    // 2 pale underneath, 3 face and legs: spots, not rings
+    spots([178,118,52],14,3),                                                                              // 4 in shadow, at the joints
+    px => { px(0,0,32,32,'#24170f'); for(let i=0;i<16;i++) px(h(i,2)*28|0,h(i,4)*28|0,3,2,'rgba(104,72,44,0.35)'); },   // 5 dark
+    px => { px(0,0,32,32,'#f4ead0'); px(0,22,32,10,'#d6bd8e'); },                                           // 6 tooth and claw
+    px => { px(0,0,32,32,'#a23f3a'); for(let i=0;i<20;i++) px(h(i,2)*30|0,h(i,4)*31|0,2,1,h(i,5)>0.5?'rgba(238,140,120,0.45)':'rgba(80,20,26,0.45)'); },   // 7 mouth
+    px => { for(let v=0;v<32;v+=4) for(let u=0;u<32;u+=4) px(u,v,4,4,rgb([66,156,112],0.86+h(u,v)*0.28)); px(0,0,32,2,'#a8ecc4'); px(0,29,32,3,'rgba(14,54,38,0.6)'); },   // 8 jade
+    px => { px(0,0,32,32,'#b06a58'); px(3,3,12,3,'rgba(255,200,180,0.35)'); },                                // 9 nose
+  ]);
+}
 function makeWereJaguar(){
-  const g=new THREE.Group();
-  const pelt=voxMat(0xb8862a,{noise:18,pattern:'pelt'}), peltDark=voxMat(0x6b4a18,{noise:16});
-  const peltPale=voxMat(0xd8b054,{noise:14});
-  const skin=voxMat(0x8a6a48,{noise:14});
-  const fang=new THREE.MeshLambertMaterial({color:0xf0ecd8});
-  const claw=new THREE.MeshLambertMaterial({color:0xe4dcc4});
-  const jade=voxMat(0x3f8f6a,{noise:12});
-  const b=(w,h,d,mat,x,y,z)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); m.castShadow=true; g.add(m); return m; };
+  const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({map:jaguarCoat()}); mat.userData.hex = 0xdea24a; mat.color.setRGB(0.98,0.98,1.02);   // the basin's torches are orange, and turned it to a pumpkin
+  const COAT = 0, BACK = 1, PALE = 2, SPOT = 3, SHADE = 4, DARK = 5, BONE = 6, GUM = 7, JADE = 8, NOSE = 9;
+  const box = looseBoxer(mat, 3, 0.52, 7), T = rigJoint(g, 0,0,0), HIDE = [COAT,COAT,BACK,PALE,COAT,COAT];
 
-  // ---- body: a long prowling barrel, deeper at the shoulders than the haunches
-  b(0.44,0.40,0.34, pelt,     0,0.82,-0.20);          // haunches
-  b(0.46,0.40,0.36, pelt,     0,0.84, 0.16);          // shoulders, a shade bigger
-  b(0.42,0.34,0.22, pelt,     0,0.83,-0.02);          // the waist between them
-  b(0.40,0.09,0.62, peltDark, 0,1.01,-0.02);          // dorsal stripe. y=1.01: at 1.00 its top face
-                                                      // landed within a rounding error of the shoulders'.
-  b(0.36,0.10,0.30, peltPale, 0,0.63, 0.03);          // pale underbelly
-  // rosettes down both flanks — what makes the pelt read as a jaguar's and not a lion's
-  [-1,1].forEach(sd=>{ for(let i=0;i<4;i++)
-    b(0.02,0.075,0.075, peltDark, sd*0.225, 0.78+(i%2)*0.09, -0.30+i*0.17); });
-  // shoulder blades standing proud as it prowls
-  [-1,1].forEach(sd=> b(0.10,0.13,0.16, peltDark, sd*0.17,1.00,0.16));
+  // ---- the body: chest, tucked waist, haunch, with the shoulder blades standing up out of it as it prowls ----
+  box(T, 0.50,0.50,0.52, 0,0.81,0.34, HIDE); box(T, 0.43,0.41,0.46, 0,0.80,-0.07, HIDE); box(T, 0.49,0.47,0.46, 0,0.81,-0.46, HIDE);
+  box(T, 0.35,0.10,0.84, 0,0.585,-0.05, PALE); box(T, 0.36,0.32,0.08, 0,0.78,0.605, PALE); box(T, 0.24,0.06,0.62, 0,1.015,-0.20, BACK);
+  [-1,1].forEach(s => { box(T, 0.10,0.40,0.34, s*0.250,0.83,0.36, COAT, 0,0,s*0.08); box(T, 0.09,0.37,0.36, s*0.245,0.80,-0.46, COAT, 0,0,s*0.08); box(T, 0.13,0.15,0.27, s*0.155,1.065,0.33, BACK, 0.12,0,s*-0.18); });
 
-  // ---- head, thrust forward on a short thick neck
-  const nk=g.children.length;
-  b(0.26,0.20,0.16, pelt,     0,0.934,0.34);          // neck (0.934: at 0.94 it topped out on exactly the shoulders' top face)
-  b(0.34,0.30,0.32, pelt,     0,0.98,0.52);           // skull
-  b(0.36,0.09,0.30, peltDark, 0,1.07,0.525);          // the cleft — the were-jaguar's signature brow
-  b(0.11,0.14,0.10, peltDark, 0,1.17,0.50);           // the cleft's crest
-  b(0.30,0.12,0.12, peltPale, 0,0.86,0.60);           // pale muzzle bridge
-  b(0.24,0.15,0.17, skin,     0,0.912,0.67);          // snarling muzzle
-  b(0.10,0.07,0.07, peltDark, 0,0.945,0.755);         // nose
-  b(0.20,0.06,0.12, peltDark, 0,0.838,0.70);          // the lower lip, drawn back
-  // upper and lower fangs, each row stepped so no two share a plane
-  for(let i=0;i<4;i++) b(0.035,0.10,0.035, fang, -0.075+i*0.05, 0.845+(i%2)*0.008, 0.725+(i%2)*0.006);
-  for(let i=0;i<3;i++) b(0.030,0.07,0.030, fang, -0.05+i*0.05, 0.795+(i%2)*0.007, 0.715+(i%2)*0.005);
-  [-1,1].forEach(sd=> b(0.055,0.05,0.05, jade, sd*0.09,1.02,0.665));   // jade-inlay eyes
-  [-1,1].forEach(sd=> b(0.035,0.03,0.03, fang, sd*0.09,1.005,0.685));  // and their bright centres
-  [-1,1].forEach(sd=>{ const e=b(0.09,0.13,0.05, pelt, sd*0.13,1.15,0.47); e.rotation.z=sd*0.3; });
-  [-1,1].forEach(sd=>{ const e=b(0.05,0.06,0.035, peltDark, sd*0.135,1.128,0.455); e.rotation.z=sd*0.3; });
-  // whisker stubble, a few short bristles either side of the muzzle
-  [-1,1].forEach(sd=>{ for(let i=0;i<3;i++)
-    b(0.055,0.012,0.012, peltPale, sd*0.155, 0.925+i*0.028, 0.665+(i%2)*0.01); });
-
-  // ---- a jade collar: it is a sacred animal, not just a big cat
-  for(let i=0;i<7;i++){ const a=(i-3)*0.42;
-    b(0.05,0.055,0.05, jade, Math.sin(a)*0.168, 0.965+Math.cos(a)*0.02, 0.34+Math.cos(a)*0.03); }
-
-  neckOf(g,nk, 0.92,0.30);
-
-  // ---- a lashing tail, tapering and tufted
-  const tl=g.children.length;
-  for(let i=0;i<5;i++){ const t=b(0.11-i*0.014,0.11-i*0.014,0.20, i%2?peltDark:pelt,
-      0, 0.82+i*0.024, -0.42-i*0.115); t.rotation.x=-0.12-i*0.03; }
-  b(0.09,0.09,0.13, peltDark, 0,0.945,-1.01);         // the tuft
-  const tail=limbOf(g,tl, 0,0.83,-0.34);
-
-  // ---- legs: shoulder/elbow/forearm/paw, so the quadruped gait reads as a prowl
-  const mkLeg=(sx,sz,front)=>{
-    const l=new THREE.Group(); l.position.set(sx,0.70,sz); g.add(l);
-    // measured from 0.46, where the leg used to begin and end: a hand's breadth under the belly, touching nothing
-    const part=(w,h,d,mat,y,z)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
-      m.position.set(0,y-0.24,z||0); m.castShadow=true; l.add(m); return m; };
-    part(0.17,0.50,0.20, pelt,      0.03, 0);         // upper leg, up into the shoulder or the haunch
-    part(0.14,0.07,0.15, peltDark, -0.25, 0);         // elbow / hock
-    part(0.112,0.16,0.118, pelt,   -0.355,0);         // lower leg
-    part(0.135,0.05,0.14, peltPale, -0.395,0.018);    // fetlock, clear of the paw's top and near faces
-    part(0.16,0.075,0.21, peltDark, -0.4225, 0.04);   // paw: bottom at exactly -0.46, so with the hip at
-                                                      // 0.46 the foot lands on y=0 to the millimetre
-    for(let i=0;i<3;i++){ const c=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.028,0.07), claw);
-      c.position.set(-0.05+i*0.05, -0.675+(i%2)*0.006, 0.125+(i%2)*0.005); l.add(c); }
-    if(front) part(0.145,0.09,0.10, peltDark, -0.19, 0.02);   // a heavier forequarter
-    return l;
+  // ---- legs: arms like a wrestler's in front, folded springs behind, and paws a size too big ----
+  const leg = (s, front) => {
+    const L = rigJoint(g, s*0.215, front ? 0.78 : 0.80, front ? 0.36 : -0.47);
+    if(front){ box(L, 0.22,0.38,0.28, 0,-0.10,0, COAT); box(L, 0.18,0.32,0.205, 0,-0.40,-0.005, SPOT); box(L, 0.16,0.13,0.175, 0,-0.59,0.010, SHADE); box(L, 0.245,0.13,0.30, 0,-0.715,0.060, SPOT); }
+    else { box(L, 0.23,0.42,0.40, 0,-0.12,0.020, COAT); box(L, 0.165,0.30,0.21, 0,-0.40,-0.050, SPOT, 0.42,0,0); box(L, 0.130,0.28,0.145, 0,-0.60,-0.110, SHADE, -0.16,0,0); box(L, 0.220,0.12,0.29, 0,-0.740,-0.010, SPOT); }
+    const y = front ? -0.735 : -0.758, z = front ? 0.220 : 0.145; [-1.5,-0.5,0.5,1.5].forEach(i => { box(L, 0.052,0.080,0.080, i*0.057,y+0.010,z, PALE); box(L, 0.024,0.040,0.062, i*0.057,y-0.012,z+0.058, BONE, 0.25,0,0); });
+    return L;
   };
-  const legFL=mkLeg(0.18,0.24,true), legFR=mkLeg(-0.18,0.24,true),
-        legBL=mkLeg(0.18,-0.26,false), legBR=mkLeg(-0.18,-0.26,false);
-  beastRig(g, [legFL,legFR,legBL,legBR], 0.80, -0.20, {tail, pounce:0.45});
+  const legs = [leg(1,true), leg(-1,true), leg(1,false), leg(-1,false)];
+
+  // ---- the head: broad, short in the muzzle, the brow split down the middle, snarling ----
+  const H = rigJoint(g, 0,1.00,0.62);
+  box(H, 0.34,0.36,0.32, 0,-0.05,-0.06, HIDE); box(H, 0.41,0.33,0.34, 0,0.075,0.17, SPOT); box(H, 0.27,0.15,0.20, 0,0.040,0.420, SPOT); box(H, 0.14,0.06,0.24, 0,0.128,0.395, SHADE);
+  box(H, 0.125,0.070,0.050, 0,0.098,0.532, NOSE); box(H, 0.030,0.070,0.030, 0,0.030,0.555, DARK); box(H, 0.20,0.030,0.28, 0,-0.050,0.400, GUM); box(H, 0.045,0.070,0.27, 0,0.255,0.145, DARK);
+  [-1,1].forEach(s => {
+    box(H, 0.165,0.095,0.27, s*0.105,0.268,0.150, SPOT, 0,0,s*-0.10); box(H, 0.170,0.055,0.09, s*0.115,0.205,0.335, SHADE, 0,s*-0.10,s*0.30);     // the two halves of the brow, and its scowl
+    box(H, 0.115,0.085,0.120, s*0.070,0.012,0.488, PALE); box(H, 0.10,0.22,0.20, s*0.205,-0.010,0.170, PALE, 0,s*0.15,s*0.10); box(H, 0.140,0.085,0.020, s*0.115,0.135,0.342, DARK, 0,0,s*0.16);
+    box(H, 0.140,0.120,0.070, s*0.175,0.345,0.055, SPOT, -0.1,0,s*-0.24); box(H, 0.080,0.070,0.030, s*0.172,0.338,0.092, DARK, -0.1,0,s*-0.24); box(H, 0.100,0.045,0.060, s*0.187,0.410,0.050, DARK, -0.1,0,s*-0.24);
+    box(H, 0.036,0.085,0.040, s*0.088,-0.080,0.528, BONE); box(H, 0.022,0.040,0.026, s*0.088,-0.135,0.530, BONE); [0,1].forEach(i => box(H, 0.028,0.050,0.040, s*0.100,-0.075,0.440-i*0.075, BONE)); box(H, 0.024,0.040,0.026, s*0.028,-0.070,0.540, BONE);
+    [0,1].forEach(i => box(H, 0.130,0.010,0.010, s*0.180,0.012-i*0.030,0.490, BONE, 0,s*-0.2,s*(0.10-i*0.22))); box(H, 0.035,0.085,0.085, s*0.258,0.135,0.105, JADE);        // whiskers; an ear-spool
+  });
+  coatLit(H, [-1,1].flatMap(s => [[0.092,0.050,0.024, s*0.112,0.132,0.350, 0, 0x58f0a0], [0.026,0.050,0.030, s*0.108,0.132,0.350, 0, 0x06281a]]));
+  const J = rigJoint(H, 0,-0.055,0.21); J.rotation.x = 0.30;
+  box(J, 0.23,0.075,0.32, 0,-0.055,0.150, SPOT); box(J, 0.18,0.030,0.28, 0,-0.012,0.150, GUM); box(J, 0.10,0.026,0.22, 0,0.012,0.165, NOSE); box(J, 0.15,0.060,0.10, 0,-0.095,0.250, PALE);
+  [-1,1].forEach(s => { box(J, 0.040,0.110,0.042, s*0.078,0.030,0.282, BONE); [0,1].forEach(i => box(J, 0.026,0.045,0.040, s*0.090,0.008,0.200-i*0.075, BONE)); });
+
+  // ---- jade: plaques strung round the neck, and a mask hanging at the throat with the same cleft and the same scowl ----
+  for(let i=0;i<12;i++){ const a = i/12*Math.PI*2; box(T, 0.105,0.050,0.090+(i&1)*0.024, Math.sin(a)*0.225,0.945+Math.cos(a)*0.225,0.600, i&1 ? JADE : BONE, 0,0,-a); }
+  box(T, 0.150,0.160,0.050, 0,0.690,0.650, JADE); box(T, 0.024,0.050,0.060, 0,0.750,0.652, DARK); [-1,1].forEach(s => box(T, 0.040,0.022,0.060, s*0.036,0.705,0.652, DARK, 0,0,s*0.35)); box(T, 0.070,0.026,0.060, 0,0.650,0.652, DARK);
+
+  // ---- the tail: down out of the haunch and up again at the end, ringed ----
+  const tail = rigJoint(g, 0,0.95,-0.66), curl = []; let N = tail;
+  [-0.85,0.12,0.38,0.52,0.55,0.40].forEach((rx,i) => { const K = rigJoint(N, 0,0,i ? -0.150 : 0); K.rotation.x = rx; curl.push(K); N = K; const w = 0.112-i*0.007; box(K, w,w,0.17, 0,0,-0.075, i === 5 ? DARK : i&1 ? SHADE : COAT); if(i > 1 && i < 5) box(K, w+0.014,w+0.014,0.045, 0,0,-0.100, DARK); });
+
+  g.userData.skull = H; g.userData.nose = 0.32;   // see makeWarg
+  g.userData.debrisCols = [0xdea24a, 0x9a6428, 0x2a1a10, 0xf0daac];
+  beastRig(g, legs, 0.80,-0.10, {tail, pounce:0.50, more:(b, dt, t, k, near, l) => {
+    J.rotation.x = 0.20 + 0.10*near + Math.max(0, Math.sin(t*3.1))*0.06 + l*0.42; curl.forEach((K,i) => { if(i) K.rotation.y = Math.sin(t*2.4 - i*0.7)*0.16; });
+  }});
   return _mexRig(g, null, null, null, null);
 }
 
@@ -15794,104 +15788,75 @@ function makeDraugr(){
   return rig;
 }
 
-// WARG — the Norse wolf, built at roughly twice a war hound's mass. Deliberately leaner and longer in the
-// leg than the Roman hounds so the two never read as one model reskinned: a hound is a thick-set brawler,
-// a warg is built to run something down. Frost in the coat and the same cold light in the eyes the draugr
-// carries, so the two read as belonging to one place.
+// WARG — the Norse wolf, half as tall again as a war hound. Deliberately leaner and longer in the leg than the Roman hounds so the two
+// never read as one model reskinned: a hound is a thick-set brawler, a warg is built to run something down. A frosted ruff that stands
+// out round its neck, hackles all down its spine, and the same cold light in the eyes the draugr carries.
+var _wargCoat;   // var, like _voxTexCache
+function wargCoat(){
+  if(_wargCoat) return _wargCoat;
+  const h = coatHash, rgb = coatRgb;
+  const fur = (base, lo, hi, n, len) => px => { for(let v=0;v<32;v+=4) for(let u=0;u<32;u+=4) px(u,v,4,4,rgb(base,0.93+h(u+base[0],v+3)*0.14)); for(let i=0;i<n;i++) px(h(i,1)*31|0,h(i,2)*30|0,1,len+(i%3),i%3 ? lo : hi); };
+  return _wargCoat = paintCoat([
+    fur([92,96,108],'rgba(40,42,52,0.42)','rgba(168,176,190,0.42)',72,3), fur([54,56,66],'rgba(18,18,26,0.50)','rgba(118,124,140,0.40)',72,3),   // 0 the coat, 1 the dark of its back
+    fur([190,194,200],'rgba(118,124,136,0.42)','rgba(255,255,255,0.60)',60,3), fur([132,136,146],'rgba(70,74,86,0.40)','rgba(214,220,228,0.45)',66,2),   // 2 pale underneath, 3 between the two
+    px => { fur([206,218,230],'rgba(130,146,168,0.45)','rgba(255,255,255,0.85)',56,4)(px); px(0,0,32,5,'rgba(244,252,255,0.75)'); for(let u=0;u<32;u+=3) px(u,5,1,2+(h(u,3)*4|0),'rgba(244,252,255,0.75)'); },   // 4 frost on the tips of it
+    px => { px(0,0,32,32,'#17161c'); for(let i=0;i<12;i++) px(h(i,2)*28|0,h(i,4)*28|0,3,2,'rgba(90,92,108,0.30)'); },   // 5 dark
+    px => { px(0,0,32,32,'#f0ead8'); px(0,22,32,10,'#cdbf9a'); },                                           // 6 tooth and claw
+    px => { px(0,0,32,32,'#8e3436'); for(let i=0;i<20;i++) px(h(i,2)*30|0,h(i,4)*31|0,2,1,h(i,5)>0.5?'rgba(232,132,124,0.45)':'rgba(66,16,24,0.45)'); },   // 7 mouth
+  ]);
+}
 function makeWarg(){
-  const g=new THREE.Group();
-  const furDark = voxMat(0x3a3a42,{noise:18});      // slate-grey northern coat
-  const furMid  = voxMat(0x5a5a63,{noise:16});
-  const furPale = voxMat(0x9aa0a8,{noise:12});      // the frosted guard hairs along the spine and ruff
-  const fleshDk = voxMat(0x2a2a30,{noise:12});
-  const fangMat = new THREE.MeshLambertMaterial({color:0xe8e4d4});
-  const gumMat  = new THREE.MeshLambertMaterial({color:0x7a2a2a});
-  const noseMat = new THREE.MeshLambertMaterial({color:0x14100c});
-  const eyeMat  = new THREE.MeshBasicMaterial({color:0x5ad6ff,fog:false});
-  const bx=(w,h,d,mat,x,y,z)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); m.castShadow=true; g.add(m); return m; };
+  const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({map:wargCoat()}); mat.userData.hex = 0x5c606c; mat.color.setRGB(0.90,0.95,1.02);   // Birka's low sun turns grey to beige
+  const FUR = 0, BACK = 1, PALE = 2, MID = 3, FROST = 4, DARK = 5, BONE = 6, GUM = 7;
+  const box = looseBoxer(mat, 2, 0.58, 11), T = rigJoint(g, 0,0,0), HIDE = [FUR,FUR,BACK,PALE,FUR,FUR];
 
-  // ---- legs. Longer in the shin than the war hound's, and the paw underside is the model's y=0, because
-  // spawnBot() drops every actor at y=0 with no terrain sampling.
-  const legs=[[-0.26,0.46,1],[0.26,0.46,1],[-0.29,-0.54,0],[0.29,-0.54,0]].map(([lx,lz,front])=>{
-    const n0=g.children.length;
-    bx(0.24,0.46,0.26, furDark, lx, 0.78, lz);                       // upper
-    bx(0.19,0.46,0.20, furMid,  lx, 0.37, lz);                       // lower, long
-    bx(0.22,0.09,0.23, furPale, lx, 0.15, lz);                       // frosted sock, proud of the shin
-    bx(0.25,0.14,0.34, furMid,  lx, 0.07, lz+0.04);                  // paw, underside on 0
-    for(let i=0;i<3;i++){                                             // claws, out past the toes
-      const c=new THREE.Mesh(new THREE.ConeGeometry(0.028,0.10,4), fangMat);
-      c.position.set(lx-0.07+i*0.07, 0.045, lz+0.235); c.rotation.x=-1.9; g.add(c);
-    }
-    if(front) bx(0.10,0.15,0.10, furMid, lx+(lx>0?0.10:-0.10), 0.32, lz-0.02);
-    return limbOf(g,n0, lx,0.96,lz);
+  // ---- the body: a deep narrow chest, a waist you could close your hands round, and a haunch to drive it ----
+  box(T, 0.54,0.62,0.62, 0,1.15,0.30, HIDE); box(T, 0.30,0.22,0.50, 0,0.815,0.34, PALE); box(T, 0.42,0.42,0.46, 0,1.19,-0.18, HIDE); box(T, 0.50,0.50,0.48, 0,1.15,-0.58, HIDE); box(T, 0.32,0.10,0.56, 0,0.970,-0.16, PALE);
+  box(T, 0.42,0.50,0.30, 0,1.27,0.62, HIDE); box(T, 0.30,0.40,0.12, 0,1.08,0.655, PALE);
+  [-1,1].forEach(s => { box(T, 0.10,0.46,0.36, s*0.270,1.15,0.36, FUR, 0,0,s*0.08); box(T, 0.09,0.42,0.38, s*0.250,1.12,-0.58, FUR, 0,0,s*0.08); box(T, 0.030,0.34,0.30, s*0.222,1.20,-0.16, MID);
+    [0.52,0.37,0.22,0.07].forEach((z,i) => box(T, 0.070,0.20-(i&1)*0.05,0.130, s*(0.235-i*0.008),0.850+i*0.030,z, i&1 ? PALE : MID, 0.25,0,s*0.16)); });                 // the coat hanging shaggy off its ribs
+  for(let i=0;i<9;i++) box(T, 0.150-i*0.007,0.200-i*0.010,0.180, 0,[1.500,1.490,1.465,1.425,1.410,1.410,1.410,1.405,1.385][i],0.40-i*0.140, i&1 ? BACK : DARK, -0.55,0,0);    // hackles, up
+
+  // ---- legs: long in the shin, and the hind ones cocked ----
+  const leg = (s, front) => {
+    const L = rigJoint(g, s*0.215, front ? 1.02 : 1.04, front ? 0.38 : -0.60);
+    if(front){ box(L, 0.20,0.46,0.27, 0,-0.14,0, FUR); box(L, 0.150,0.44,0.165, 0,-0.55,0.005, MID); box(L, 0.090,0.20,0.110, 0,-0.33,-0.140, BACK, 0.25,0,0); box(L, 0.160,0.12,0.175, 0,-0.80,0.010, PALE); box(L, 0.205,0.13,0.29, 0,-0.955,0.055, MID); }
+    else { box(L, 0.21,0.48,0.42, 0,-0.14,0.020, FUR); box(L, 0.155,0.38,0.22, 0,-0.46,-0.045, FUR, 0.45,0,0); box(L, 0.120,0.38,0.140, 0,-0.76,-0.130, MID, -0.16,0,0); box(L, 0.090,0.16,0.090, 0,-0.62,-0.215, BACK, 0.2,0,0); box(L, 0.190,0.12,0.28, 0,-0.980,-0.030, MID); }
+    const y = front ? -0.975 : -0.998, z = front ? 0.205 : 0.115; [-1,0,1].forEach(i => { box(L, 0.058,0.080,0.080, i*0.066,y+0.008,z, PALE); box(L, 0.024,0.036,0.070, i*0.066,y-0.008,z+0.060, BONE, 0.25,0,0); });
+    return L;
+  };
+  const legs = [leg(1,true), leg(-1,true), leg(1,false), leg(-1,false)];
+
+  // ---- the head: a long narrow muzzle wrinkled back off its teeth, and the ears flat out to the sides of a scowl ----
+  const H = rigJoint(g, 0,1.46,0.70);
+  box(H, 0.38,0.42,0.40, 0,-0.05,0.02, FUR); box(H, 0.37,0.31,0.34, 0,0.090,0.310, FUR); box(H, 0.25,0.08,0.26, 0,0.262,0.310, BACK);
+  box(H, 0.215,0.165,0.42, 0,0.035,0.640, MID); box(H, 0.125,0.055,0.40, 0,0.122,0.600, FUR); [0,1,2].forEach(i => box(H, 0.170,0.024,0.026, 0,0.140-i*0.006,0.540+i*0.070, BACK, 0.4,0,0));
+  box(H, 0.105,0.070,0.055, 0,0.090,0.862, DARK); box(H, 0.170,0.030,0.40, 0,-0.052,0.640, GUM);
+  [-1,1].forEach(s => {
+    box(H, 0.070,0.100,0.34, s*0.090,-0.005,0.680, PALE); box(H, 0.100,0.28,0.20, s*0.185,-0.020,0.270, PALE, 0,s*0.2,s*0.14); box(H, 0.150,0.060,0.13, s*0.108,0.218,0.435, BACK, 0,s*-0.15,s*0.38); box(H, 0.130,0.080,0.020, s*0.105,0.145,0.482, DARK, 0,0,s*0.22);
+    box(H, 0.125,0.200,0.075, s*0.140,0.350,0.200, FUR, -0.12,0,s*-0.20); box(H, 0.085,0.120,0.060, s*0.170,0.490,0.183, BACK, -0.12,0,s*-0.20); box(H, 0.065,0.180,0.030, s*0.142,0.365,0.240, PALE, -0.12,0,s*-0.20);
+    box(H, 0.040,0.125,0.044, s*0.074,-0.105,0.805, BONE); box(H, 0.024,0.050,0.028, s*0.074,-0.180,0.807, BONE); [0,1,2].forEach(i => box(H, 0.024,0.050,0.045, s*0.082,-0.078,0.720-i*0.085, BONE)); box(H, 0.022,0.040,0.026, s*0.024,-0.070,0.842, BONE);
   });
+  coatLit(H, [-1,1].flatMap(s => [[0.086,0.040,0.024, s*0.106,0.142,0.490, 0, 0x4cc8ff], [0.036,0.034,0.030, s*0.098,0.142,0.490, 0, 0xe4faff]]));
+  const J = rigJoint(H, 0,-0.055,0.40); J.rotation.x = 0.28;
+  box(J, 0.165,0.070,0.43, 0,-0.050,0.205, MID); box(J, 0.130,0.028,0.38, 0,-0.010,0.205, GUM); box(J, 0.080,0.024,0.32, 0,0.012,0.225, GUM); box(J, 0.120,0.110,0.13, 0,-0.110,0.120, PALE, 0.3,0,0);
+  [-1,1].forEach(s => { box(J, 0.036,0.110,0.040, s*0.062,0.030,0.380, BONE); [0,1,2].forEach(i => box(J, 0.022,0.045,0.042, s*0.066,0.010,0.295-i*0.085, BONE)); });
+  // the ruff: four rows of locks standing out from the neck and swept back, frost on the ones that catch the light
+  [{n:12, r:0.175, z:0.120, l:0.22, w:0.120, t:0.10, lean:1.05}, {n:13, r:0.205, z:0.010, l:0.30, w:0.130, t:0.11, lean:1.18}, {n:14, r:0.215, z:-0.110, l:0.36, w:0.130, t:0.12, lean:1.28}, {n:12, r:0.200, z:-0.250, l:0.38, w:0.140, t:0.12, lean:1.38}].forEach((R,k) => {
+    for(let i=0;i<R.n;i++){ const a = (i + (k&1)*0.5)/R.n*Math.PI*2, c = Math.cos(a), l = R.l*(1 + Math.max(0,-c)*0.30)*(0.86 + coatHash(i,k+2)*0.28), r = R.r + l*0.36*Math.cos(R.lean);
+      const m = box(H, R.w*(0.9+coatHash(i,k)*0.2),l,R.t, Math.sin(a)*r,-0.030+c*r,R.z-l*0.36*Math.sin(R.lean), c < -0.4 ? (i%2 ? PALE : MID) : c > 0.6 ? (i%2 ? BACK : FUR) : (i*5+k*3)%7 < 2 ? FROST : (i+k)%2 ? MID : FUR); m.rotation.order = 'ZXY'; m.rotation.set(-R.lean,0,-a); } });
 
-  // ---- body: deep chest, long loin, heavy driving haunch
-  bx(0.64,0.66,0.74, furDark, 0, 1.18, 0.30);                        // ribcage
-  bx(0.56,0.56,0.60, furDark, 0, 1.12,-0.28);                        // loin
-  bx(0.68,0.62,0.54, furDark, 0, 1.10,-0.72);                        // haunch
-  bx(0.48,0.18,1.10, furMid,  0, 0.86,-0.08);                        // belly
-  bx(0.72,0.42,0.46, furDark, 0, 1.36, 0.40);                        // shoulder mass
-  // the frosted ruff: a standing mane over the shoulders, the warg's silhouette read
-  for(let i=0;i<7;i++){
-    const t=(i/6-0.5);
-    bx(0.09,0.34-Math.abs(t)*0.16,0.14, furPale, t*0.62, 1.70, 0.34);
-  }
-  [-1,1].forEach(sd=> [[0.34,0.348],[0.04,0.348],[-0.30,0.305],[-0.60,0.345]].forEach(([sz,sx],i)=>
-    bx(0.05,0.36-i*0.03,0.08, furMid, sd*sx, 1.18, sz)));             // flank striping
+  // ---- the brush: thickest in the middle, frosted at the end ----
+  const tail = rigJoint(g, 0,1.29,-0.79), brush = []; let N = tail;
+  [[-0.95,0.130,0.22],[0.05,0.185,0.22],[0.18,0.215,0.24],[0.22,0.170,0.20],[0.20,0.095,0.14]].forEach(([rx,w,len],i,A) => { const K = rigJoint(N, 0,0,i ? -(A[i-1][2]-0.050) : 0); K.rotation.x = rx; brush.push(K); N = K;
+    box(K, w,w,len, 0,0,-len/2+0.02, i > 2 ? FROST : i === 2 ? [MID,MID,BACK,PALE,MID,MID] : HIDE); if(i && i < 4) [-1,1].forEach(s => box(K, 0.055,w*0.7,len*0.7, s*w*0.50,-0.020,-len/2-0.02, i === 3 ? FROST : MID, 0,s*0.30,0)); });
 
-  // ---- neck and head: long wolf skull, not the hound's short broad one
-  const nk=g.children.length;
-  bx(0.50,0.46,0.42, furDark, 0, 1.42, 0.74);                        // neck
-  bx(0.46,0.42,0.48, furDark, 0, 1.52, 1.06);                        // skull
-  bx(0.48,0.12,0.22, furMid,  0, 1.72, 1.12);                        // brow ridge
-  bx(0.30,0.26,0.46, furMid,  0, 1.42, 1.42);                        // the long muzzle
-  bx(0.26,0.07,0.34, furDark, 0, 1.57, 1.44);                        // bridge
-  const jaw=bx(0.27,0.15,0.42, furMid, 0, 1.24, 1.44); jaw.rotation.x=0.20;   // open lower jaw
-  bx(0.21,0.06,0.28, gumMat, 0, 1.30, 1.50);
-  bx(0.15,0.05,0.26, gumMat, 0, 1.28, 1.54);                         // tongue
-  bx(0.17,0.12,0.11, noseMat, 0, 1.50, 1.66);                        // nose
-  [-1,1].forEach(sd=>{
-    const f1=new THREE.Mesh(new THREE.ConeGeometry(0.040,0.19,4), fangMat);   // upper canines
-    f1.position.set(sd*0.10,1.31,1.52); f1.rotation.x=Math.PI; g.add(f1);
-    const f2=new THREE.Mesh(new THREE.ConeGeometry(0.034,0.15,4), fangMat);   // lower canines
-    f2.position.set(sd*0.125,1.30,1.56); g.add(f2);
-    bx(0.05,0.05,0.05, fangMat, sd*0.05, 1.36, 1.57);                // incisors
-    bx(0.10,0.08,0.07, eyeMat, sd*0.16, 1.64, 1.28);                 // the cold eyes
-    bx(0.12,0.10,0.05, fleshDk, sd*0.16, 1.64, 1.25);                // socket behind them
-    // tall pricked ears — a wolf's, where the war hound's are cropped to stubs
-    const e=bx(0.12,0.30,0.13, furDark, sd*0.19, 1.86, 0.98); e.rotation.z=sd*0.16;
-    bx(0.06,0.18,0.07, fleshDk, sd*0.20, 1.86, 1.03);
-  });
-  neckOf(g,nk, 1.40,0.60);
-
-  // ---- brush tail, carried low and long.
-  // Chained ROTATED segments walked along a straight linear offset is the one bug class this model file
-  // keeps hitting (the Hydra's necks, the Saif's blade, the crossbow's lath): a rotated box's real solid
-  // is nowhere near its bounding box, so segments that look adjacent in x/y/z are actually separated, and
-  // the tail renders as three floating shards. Measured, not assumed — the audit reported both rear
-  // segments as orphans. Each segment is now seated along the PREVIOUS one's own rotated axis, with the
-  // step shorter than the two half-lengths so they genuinely interpenetrate. Negative rotations, so the
-  // tail droops backward and down out of the haunch instead of rising out of it.
-  const tl=g.children.length;
-  const tA=bx(0.20,0.20,0.50, furDark, 0, 1.05,-1.05); tA.rotation.x=-0.40;
-  // tA's own axis: (0, sin0.40, cos0.40) = (0, 0.389, 0.921); its back end is centre - 0.25*axis.
-  const tB=bx(0.17,0.17,0.36, furMid, 0, 0.901,-1.365); tB.rotation.x=-0.55;
-  bx(0.14,0.14,0.14, furPale, 0, 0.83,-1.47);                        // frosted tip, seated inside tB
-  const tail=limbOf(g,tl, 0,1.12,-0.88);
-  beastRig(g, legs, 1.05,-0.10, {tail, pounce:0.55});
+  g.userData.skull = H; g.userData.debrisCols = [0x5c606c, 0x363842, 0xbec2c8, 0xe4f0fa];
   g.userData.nose = 0.60;   // it stops this much further off: at a man's distance its muzzle stood at the player's eyes, and a bite put them inside its head
-
-  // Every actor builder in this file ends here, and BOTH lines are load-bearing rather than decorative:
-  // setBotEmissive() calls bodyMeshes.forEach() with no null guard, so a model that skips this throws a
-  // TypeError inside the animate loop the first frame the thing is hit — which kills the render loop and
-  // freezes the game outright. attachEnemyMarker() is what hangs the red through-wall indicator over it.
-  // The humanoids get both from _mexRig(); a plain-group quadruped like this one (or the war hound) has
-  // to do it itself.
-  g.userData.bodyMeshes = [];
-  g.traverse(o=>{ if(o.isMesh) g.userData.bodyMeshes.push(o); });
-  attachEnemyMarker(g);
-  return g;
+  beastRig(g, legs, 1.08,-0.10, {tail, pounce:0.55, more:(b, dt, t, k, near, l) => {
+    J.rotation.x = 0.18 + 0.10*near + Math.max(0, Math.sin(t*3.7))*0.07 + l*0.44; brush.forEach((K,i) => { if(i) K.rotation.y = Math.sin(t*2.2 - i*0.6)*0.10; });
+  }});
+  return _mexRig(g, null, null, null, null);   // the hit flash and the marker over its head
 }
 
 // NISSE / TOMTE — the farm spirit turned hostile. Small, and that is the whole design: it has to read at a
